@@ -184,6 +184,11 @@ brew uninstall --zap triage           # also removes the Claude Code hooks, sett
 
 or run `triage-hook uninstall` first and then delete the app.
 
+## Design
+
+How triage is built, why (including the approval-routing rules and what didn't work), how it ships, and
+what's planned: [docs/DESIGN.md](docs/DESIGN.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
