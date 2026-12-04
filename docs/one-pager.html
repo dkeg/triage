@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>triage: one-pager</title>
+<style>
+  :root {
+    --bg: #0b0d12; --panel: #141821; --line: #232a37; --text: #eef1f6; --muted: #98a2b3;
+    --accent: #ff453a; --ok: #30d158; --blue: #0a84ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 1545px; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; overflow: hidden; }
+  .page { width: 1600px; height: 1545px; padding: 48px 56px 40px; display: grid;
+    grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto auto; column-gap: 40px; row-gap: 26px; }
+
+  header { grid-column: 1 / 3; display: flex; align-items: flex-end; justify-content: space-between; }
+  .title { display: flex; align-items: center; gap: 22px; }
+  .mark { width: 64px; height: 64px; border-radius: 18px; background: #000; border: 1px solid var(--line);
+    display: grid; place-items: center; }
+  .mark i { display: block; width: 36px; height: 14px; border-radius: 8px; background: var(--accent); }
+  h1 { font-size: 64px; letter-spacing: -2px; font-weight: 700; line-height: 1; }
+  .tag { font-size: 24px; color: var(--muted); margin-top: 8px; }
+  .meta { text-align: right; font-size: 18px; color: var(--muted); line-height: 1.6; }
+  .meta code { color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    padding: 3px 10px; border-radius: 8px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 17px; }
+
+  .col { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px 28px; }
+  h2 { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 12px; }
+  p, li { font-size: 20px; line-height: 1.45; }
+  p { color: #d7dce5; }
+  b { color: var(--text); }
+  ul { list-style: none; display: grid; gap: 10px; }
+  li { padding-left: 26px; position: relative; color: #d7dce5; }
+  li::before { content: ""; position: absolute; left: 0; top: 11px; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+
+  .col > .card:last-child { flex: 1; }
+  .hero { flex: none; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); height: 296px; position: relative; background: #000; }
+  .hero img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; display: block; }
+  .hero span { position: absolute; left: 14px; bottom: 12px; font-size: 14px; color: #fff; background: rgba(0,0,0,.6);
+    padding: 4px 10px; border-radius: 999px; }
+
+  .flow { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .node { flex: 1; text-align: center; background: #0e121a; border: 1px solid var(--line); border-radius: 14px; padding: 12px 8px;
+    font-size: 17px; line-height: 1.25; }
+  .node small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .node.hot { border-color: var(--accent); }
+  .arrow { color: var(--muted); font-size: 22px; }
+
+  .decisions { display: grid; gap: 14px; }
+  .decisions div { font-size: 19px; line-height: 1.4; color: #d7dce5; }
+  .decisions b { display: block; font-size: 20px; margin-bottom: 2px; }
+
+  .surprise { border-color: #5a2a27; background: linear-gradient(180deg, #1c1213, #141821); }
+  .surprise h2 { color: #ff9f98; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat { text-align: center; background: #0e121a; border: 1px solid var(--line); border-radius: 14px; padding: 14px 6px; }
+  .stat strong { display: block; font-size: 34px; letter-spacing: -1px; }
+  .stat span { font-size: 14px; color: var(--muted); }
+
+  .next { grid-column: 1 / 3; }
+  .nextrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .nextrow div { font-size: 18px; line-height: 1.4; color: #d7dce5; }
+  .nextrow b { display: block; font-size: 20px; margin-bottom: 3px; color: var(--text); }
+  footer { grid-column: 1 / 3; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 17px;
+    border-top: 1px solid var(--line); padding-top: 16px; }
+  footer b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="title">
+      <div class="mark"><i></i></div>
+      <div>
+        <h1>triage</h1>
+        <div class="tag">Your AI coding agents, at a glance, around the Dynamic Island.</div>
+      </div>
+    </div>
+    <div class="meta">
+      macOS menu-bar app &middot; Swift / SwiftUI &middot; MIT<br>
+      <code>brew install --cask dkeg/triage/triage</code>
+    </div>
+  </header>
+
+  <!-- left -->
+  <div class="col">
+    <div class="hero">
+      <img src="media/triage-demo-wallpaper-poster.png" alt="triage's expanded card listing agent sessions and running terminals">
+    </div>
+
+    <div class="card">
+      <h2>The problem</h2>
+      <p>An agent hits a permission prompt in a tab you can't see, and <b>stops</b>. You find out ten minutes later.
+        With several agents and terminals going, nothing tells you which one is waiting.</p>
+    </div>
+
+    <div class="card">
+      <h2>What it does</h2>
+      <ul>
+        <li>A <b>flat status pill</b> beside the island: "All clear", "N active", and a red flashing "N pending".</li>
+        <li><b>Approve or deny in one click</b>, with the full command, a diff preview, project and branch.</li>
+        <li>Live <b>agent sessions and running terminals</b>, with what each is doing and for how long.</li>
+        <li><b>Jump</b> to the Subspace topic, Terminal tab or iTerm2 session that hosts a session.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>How it works</h2>
+      <div class="flow">
+        <div class="node">Claude Code<small>runs a hook</small></div><div class="arrow">&rarr;</div>
+        <div class="node">triage-hook<small>tiny helper</small></div><div class="arrow">&rarr;</div>
+        <div class="node">Unix socket<small>owner-only</small></div><div class="arrow">&rarr;</div>
+        <div class="node hot">pill + card<small>you approve</small></div>
+      </div>
+      <p style="font-size:18px;margin-top:12px;color:#98a2b3">The helper waits for your answer and prints it for the agent. If triage isn't running, it prints nothing and the agent behaves as before.</p>
+    </div>
+  </div>
+
+  <!-- right -->
+  <div class="col">
+    <div class="card">
+      <h2>Key decisions</h2>
+      <div class="decisions">
+        <div><b>An overlay, not a Live Activity.</b>
+          The macOS 27.3 SDK marks ActivityKit and the Dynamic Island APIs unavailable on Mac. So triage reads the screen geometry at runtime and sits beside the hardware island.</div>
+        <div><b>Never strand the agent.</b>
+          No answer means "ask the way you normally would". Quitting or crashing triage can't break a session.</div>
+        <div><b>Approval routing is per host.</b>
+          Only terminals known to show their own prompt get a request handed back. Everything else always uses the island.</div>
+        <div><b>Hooks survive upgrades.</b>
+          Plain uninstall and <code style="font-size:17px">brew upgrade</code> leave <code style="font-size:17px">settings.json</code> alone. The app offers to reconnect if the hooks vanish.</div>
+      </div>
+    </div>
+
+    <div class="card surprise">
+      <h2>What surprised me</h2>
+      <p>An <b>empty answer is not neutral</b>. For terminals it means "show your own prompt". For Subspace it meant <b>denied</b>:
+        my first "skip when that app is in front" rule rejected every tool call in my own session, with no prompt anywhere.
+        Hosts now go on the hand-back list only after a live test.</p>
+    </div>
+
+    <div class="card">
+      <h2>Where it is</h2>
+      <div class="stats">
+        <div class="stat"><strong>5</strong><span>releases in 2 days</span></div>
+        <div class="stat"><strong>113</strong><span>tests passing</span></div>
+        <div class="stat"><strong>0</strong><span>network calls</span></div>
+        <div class="stat"><strong>1</strong><span>command to install</span></div>
+      </div>
+      <p style="font-size:19px;margin-top:14px">Signed, notarized and published by GitHub Actions from a tag, with the Homebrew cask updated automatically.
+        Verified in Kaku, Subspace, Cursor and the Claude Code desktop app.</p>
+    </div>
+  </div>
+
+  <div class="card next">
+    <h2>Next</h2>
+    <div class="nextrow">
+      <div><b>Live-check more terminals</b>Ghostty first, then iTerm2, Warp, kitty and WezTerm.</div>
+      <div><b>Show which agent it is</b>Not just the app that hosts it, so other agents get their own name and icon.</div>
+      <div><b>Bring back "Always allow"</b>Only with the exact rule shown on the card, and a way to narrow wildcards.</div>
+    </div>
+  </div>
+
+  <footer>
+    <span><b>github.com/dkeg/triage</b> &middot; v0.2.0</span>
+    <span>Built with Claude Code &middot; sessions shown are sample data</span>
+  </footer>
+</div>
+</body>
+</html>

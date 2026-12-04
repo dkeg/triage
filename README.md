@@ -187,7 +187,7 @@ or run `triage-hook uninstall` first and then delete the app.
 ## Design
 
 How triage is built, why (including the approval-routing rules and what didn't work), how it ships, and
-what's planned: [docs/DESIGN.md](docs/DESIGN.md).
+what's planned: [docs/DESIGN.md](docs/DESIGN.md). A one-page summary: [docs/media/one-pager.png](docs/media/one-pager.png).
 
 ## License
 
