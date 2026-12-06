@@ -7,7 +7,9 @@ struct TriageApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        MenuBarExtra("triage", systemImage: "capsule.tophalf.filled") {
+        // In the menu bar placement the status item below replaces this plain menu.
+        MenuBarExtra("triage", systemImage: "capsule.tophalf.filled",
+                     isInserted: Binding(get: { !IslandController.shared.model.usesMenuBarPlacement }, set: { _ in })) {
             Button("Toggle Island") { IslandController.shared.toggleVisibility() }
             Button("Simulate Request (demo)") { IslandController.shared.simulateAttention() }
             Divider()

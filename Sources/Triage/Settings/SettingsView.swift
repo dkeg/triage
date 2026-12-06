@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage(Pref.holdWhenFocused) private var holdWhenFocused = true
     @AppStorage(Pref.pillWidth) private var pillWidth = PillWidthMode.wide.rawValue
     @AppStorage(Pref.pillSide) private var pillSide = PillSide.left.rawValue
+    @AppStorage(Pref.placement) private var placement = PlacementPreference.automatic.rawValue
     @AppStorage(Pref.rotateSeconds) private var rotateSeconds = 3.5
     @AppStorage(Pref.pillNudge) private var pillNudge = 0.0
     @AppStorage(Pref.showTerminals) private var showTerminals = true
@@ -99,6 +100,13 @@ struct SettingsView: View {
 
     private var pillTab: some View {
         Form {
+            Section("Placement") {
+                Picker("Show triage", selection: $placement) {
+                    ForEach(PlacementPreference.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                Text("Automatic puts the pill beside the Dynamic Island, and in the menu bar on a display without one (an external monitor, or a MacBook with no island). In the menu bar, click the item to open the card; the settings below apply beside the island.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Pill") {
                 Picker("Collapsed width", selection: $pillWidth) {
                     ForEach(PillWidthMode.allCases) { Text($0.label).tag($0.rawValue) }

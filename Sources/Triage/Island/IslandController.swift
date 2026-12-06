@@ -7,6 +7,29 @@ final class IslandController {
     static let shared = IslandController()
 
     let model = IslandModel()
+    private var presence: MenuBarPresence?
+    /// The placement that has actually been set up (nil until `start`), so a change is detected once.
+    private var appliedPlacement: PillPlacement?
+
+    private init() {
+        // Known before the first scene is built, so the menu bar doesn't flash the wrong item at launch.
+        model.placement = Self.wantedPlacement()
+    }
+
+    /// `--placement=menubar|island|automatic` overrides the setting for this run (development).
+    private static var placementPreference: PlacementPreference {
+        let flag = CommandLine.arguments.first { $0.hasPrefix("--placement=") }
+            .map { String($0.dropFirst("--placement=".count)) }
+        let raw = flag.map { $0 == "menubar" ? "menuBar" : $0 }
+            ?? UserDefaults.standard.string(forKey: Pref.placement) ?? ""
+        return PlacementPreference(rawValue: raw) ?? .automatic
+    }
+
+    private static func wantedPlacement() -> PillPlacement {
+        guard !DemoStory.isEnabled else { return .island }
+        let hasCutout = (IslandGeometry.preferredScreen()?.safeAreaInsets.top ?? 0) > 0
+        return PlacementPlanner.resolve(placementPreference, screenHasCutout: hasCutout)
+    }
     private var panel: IslandPanel?
     private var hosting: IslandHostingView<IslandView>?
     private var monitors: [Any] = []
@@ -52,8 +75,21 @@ final class IslandController {
         panel.contentView = host
         self.panel = panel
         self.hosting = host
+        presence = MenuBarPresence(model: model, actions: .init(
+            toggle: { [weak self] in
+                guard let self else { return }
+                if self.model.mode == .expanded { self.openedByAttention = false; self.set(.collapsed) }
+                else { self.openFromClick() }
+            },
+            resolve: { [weak self] in self?.resolve(approve: $0) },
+            skip: { [weak self] in self?.skipFirst() },
+            always: { [weak self] in self?.approveAlways() },
+            jump: { [weak self] in self?.jump(to: $0) },
+            simulate: { [weak self] in self?.simulateAttention() },
+            openSettings: { SettingsWindow.show() },
+            quit: { NSApplication.shared.terminate(nil) }))
         reposition()
-        panel.orderFrontRegardless()
+        if !model.usesMenuBarPlacement { panel.orderFrontRegardless() }
 
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -114,10 +150,37 @@ final class IslandController {
     /// Applies the width setting and runs the system-island probe only in Auto.
     func applyPillWidthMode() {
         applyPillPrefs()
+        applyPlacement()
         let mode = pillWidthMode
-        guard mode != model.pillWidthMode || (mode == .auto) != (probe.status != .idle) else { return }
+        // The width probe (and its Screen Recording request) only matters beside the island.
+        let wantsProbe = mode == .auto && !model.usesMenuBarPlacement
+        guard mode != model.pillWidthMode || wantsProbe != (probe.status != .idle) else { return }
         model.pillWidthMode = mode
-        if mode == .auto { probe.start() } else { probe.stop() }
+        if wantsProbe { probe.start() } else { probe.stop() }
+    }
+
+    /// Chooses between the island panel and the menu bar item from the setting and the display in
+    /// use, and switches live (plugging in or unplugging a monitor changes the answer).
+    func applyPlacement() {
+        guard !DemoStory.isEnabled, panel != nil else { return }
+        let wanted = Self.wantedPlacement()
+        guard wanted != appliedPlacement else { return }
+        TriageLog.write("placement: \(appliedPlacement.map { "\($0)" } ?? "none") -> \(wanted)")
+        appliedPlacement = wanted
+        collapseTask?.cancel(); hoverTask?.cancel(); hoverTask = nil
+        openedByAttention = false
+        pointerEngaged = false
+        model.mode = .collapsed
+        model.placement = wanted
+        switch wanted {
+        case .menuBar:
+            panel?.orderOut(nil)
+            presence?.install()
+            presence?.setVisible(isVisible)
+        case .island:
+            presence?.remove()
+            if isVisible { panel?.orderFrontRegardless() }
+        }
     }
 
     // MARK: Hook server
@@ -201,6 +264,7 @@ final class IslandController {
     }
 
     func reposition() {
+        applyPlacement()
         guard let panel, let screen = IslandGeometry.preferredScreen() else { return }
         model.geometry = .compute(for: screen)
         panel.setFrame(model.geometry.panelFrame, display: true)
@@ -208,6 +272,7 @@ final class IslandController {
 
     func toggleVisibility() {
         isVisible.toggle()
+        if model.usesMenuBarPlacement { presence?.setVisible(isVisible); return }
         isVisible ? panel?.orderFrontRegardless() : panel?.orderOut(nil)
     }
 
@@ -290,6 +355,7 @@ final class IslandController {
 
     /// Shape rect in global screen coordinates for the current mode.
     private var currentRect: CGRect {
+        if model.usesMenuBarPlacement { return presence?.cardFrame ?? .zero }
         let g = model.geometry
         let s = model.size
         let top = g.screenFrame.maxY - model.topInset
@@ -311,6 +377,14 @@ final class IslandController {
 
     private func mouseMoved() {
         guard isVisible else { return }
+        if model.usesMenuBarPlacement {
+            // Opens on click, closes on a click elsewhere. Only note whether the pointer is on the
+            // card, so an auto-opened card doesn't fold away under it.
+            if model.mode == .expanded, model.hoverHit(NSEvent.mouseLocation, in: currentRect, slack: 8) {
+                pointerEngaged = true
+            }
+            return
+        }
         // Opening needs the pointer squarely on the pill; staying open gets a little slack.
         let slack: CGFloat = model.mode == .collapsed ? 0 : 8
         let inside = model.size != .zero

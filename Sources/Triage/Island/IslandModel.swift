@@ -64,6 +64,9 @@ final class IslandModel {
     var geometry: IslandGeometry = .init(cutout: .zero, screenFrame: .zero, isPhysical: false)
 
     var pillWidthMode: PillWidthMode = .wide
+    /// Where the pill and card are shown (see `PillPlacement`).
+    var placement: PillPlacement = .island
+    var usesMenuBarPlacement: Bool { placement == .menuBar }
     /// Running terminals (tabs with something in the foreground), kept apart from agent sessions.
     var terminals: [Session] = []
     /// Most rows shown in each section of the open card.
@@ -207,11 +210,21 @@ final class IslandModel {
         case .peek:
             return CGSize(width: wide, height: band + 36)
         case .expanded:
-            let content = contentHeight(rows: effectiveRows)
-            let body = 44 + content + 8
-            let card: CGFloat = attention.map(Self.cardHeight) ?? 0
-            return CGSize(width: twoColumns ? Self.expandedWidthTwoColumns : Self.expandedWidth, height: band + body + card)
+            return expandedSize
         }
+    }
+
+    /// The open card beside the island: the content plus the band that lines up with the hardware island.
+    var expandedSize: CGSize {
+        let body = 44 + contentHeight(rows: effectiveRows) + 8
+        let card: CGFloat = attention.map(Self.cardHeight) ?? 0
+        return CGSize(width: twoColumns ? Self.expandedWidthTwoColumns : Self.expandedWidth, height: bandHeight + body + card)
+    }
+
+    /// The open card in the menu bar placement: the same content without the island band.
+    var menuBarCardSize: CGSize {
+        let s = expandedSize
+        return CGSize(width: s.width, height: s.height - bandHeight)
     }
 
     var cornerRadius: CGFloat { mode == .expanded ? 28 : bandHeight / 2 }

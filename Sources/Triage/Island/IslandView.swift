@@ -51,6 +51,36 @@ struct IslandView: View {
     }
 }
 
+/// The open card in the menu bar placement: the same content as beside the island, in a rounded
+/// black card (there is no island for it to grow out of).
+struct MenuBarCardView: View {
+    /// Corner radius of the card, shared with the blur view behind it.
+    static let cornerRadius: CGFloat = 20
+    /// How dark the tint over the blur is.
+    static let tint: Double = 0.45
+    @Bindable var model: IslandModel
+    var onResolve: (Bool) -> Void = { _ in }
+    var onSkip: () -> Void = {}
+    var onAlways: () -> Void = {}
+    var onJump: (Session) -> Void = { _ in }
+
+    var body: some View {
+        let size = model.menuBarCardSize
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        ZStack(alignment: .top) {
+            // The frosted blur is the panel's own backing (see `MenuBarPresence`); this is only the dark
+            // tint over it, which keeps the text readable on a light wallpaper.
+            shape.fill(Color.black.opacity(MenuBarCardView.tint))
+            ExpandedContent(model: model, onResolve: onResolve, onSkip: onSkip, onAlways: onAlways, onJump: onJump)
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .preferredColorScheme(.dark)
+    }
+}
+
 /// A status dot; pulses when something is blocked on you.
 private struct PulsingDot: View {
     let color: Color
@@ -85,7 +115,7 @@ private struct PeekContent: View {
     }
 }
 
-private struct ExpandedContent: View {
+struct ExpandedContent: View {
     @Bindable var model: IslandModel
     let onResolve: (Bool) -> Void
     let onSkip: () -> Void
