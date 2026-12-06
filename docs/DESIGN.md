@@ -1,6 +1,6 @@
 # triage: plan and design
 
-Status as of 2026-12-03. Shipped: v0.2.0 (tagged 2026-11-15). Repo: github.com/dkeg/triage. Tap: dkeg/homebrew-triage.
+Status as of 2026-12-06. Shipped: v0.3.0 (tagged 2026-12-06). Repo: github.com/dkeg/triage. Tap: dkeg/homebrew-triage.
 
 This document records what triage is, how it is built, why the main choices were made, how it ships, and
 what comes next. It describes the code as it exists in `main`. Where the original plan and the shipped
@@ -42,8 +42,8 @@ What it does today:
   [Plan versus what shipped](#plan-versus-what-shipped)).
 - Mac App Store distribution. The app is unsandboxed because it reads the process table, edits
   `~/.claude/settings.json`, and drives other apps.
-- Windows or Linux, or Macs without a cutout as a first-class target. A fallback pill exists but has not
-  been tried on that hardware.
+- Windows or Linux. Displays without a Dynamic Island are supported through the menu bar placement (D12),
+  tried on an external monitor but not yet on a MacBook without an island.
 
 ## 3. Architecture
 
@@ -214,6 +214,25 @@ that offer once.
 full-screen stage. It isolates data in `TerminalSessions` so no real terminal can appear in a recording.
 It does nothing unless the flag is passed.
 
+**D12. A menu bar placement for displays with no island.** On an external monitor macOS itself moves
+Live Activities into the menu bar, so triage does the same: a status item whose card drops below it.
+`PlacementPlanner` chooses between the island panel and the status item from the setting (Automatic,
+Beside the island, In the menu bar) and whether the display in use has a cutout, and the controller
+switches live when displays change. The model, hooks and approval flow are shared; only presentation
+differs (`MenuBarPresence`, `MenuBarCardView`, `MenuBarAnchor`).
+Details that came from measuring the system's own pills: the item has one fixed width (a resizing item
+pushes its neighbors around); it is drawn black at about 70% with no rim, 23pt tall in a 24pt button, with
+text on the same rows as the system's; and the mark is the app icon's three graduated dots, lit for the
+current status. The card is frosted (a behind-window blur with a dark tint, in a panel backed by
+`NSVisualEffectView`), unlike the beside-island card, which stays black to grow out of the hardware island.
+It opens on click and closes on a click elsewhere (no hover). If the item can't be seen
+(no room, or hidden by a menu-bar manager) the card hangs from the top right instead, so a request always
+has somewhere to appear. The item has an autosave name, so its place is stable across launches. It can't
+be ⌘-dragged (checked by hand: it behaves like the system's own Live Activity pills, which can't be moved
+either) and can't be dragged away, which matters because in this placement it is the only way to reach triage.
+The width
+probe, and its Screen Recording request, are not used here.
+
 ## 5. Privacy and security
 
 - **Network:** none. No telemetry, accounts or update pings.
@@ -257,12 +276,14 @@ Release history:
 | 0.1.2 | 2026-11-14 | Fully automated releases from a tag |
 | 0.1.3 | 2026-11-15 | Flat pill, island-width measurement fixed, step aside for menu-bar icons |
 | 0.2.0 | 2026-11-15 | Running terminals, side-by-side card, four settings tabs, hooks survive `brew upgrade`, process-id fix |
+| 0.3.0 | 2026-12-06 | Menu bar placement for displays with no island (D12), Settings > Pill > Placement, demo tooling |
 
 ## 7. Testing
 
-113 tests, all passing on `main` at the time of writing: 74 in `TriageCoreTests` (decision encoding, focus
-planner, installer, process table, server, terminal scanner) and 39 in `TriageTests` (activity text,
-feature switches, geometry, hook reconnect, island measurement, session store, terminal sessions).
+124 tests, all passing at the time of writing: 39 in `TriageCoreTests` (decision encoding, focus planner,
+installer, process table, server, terminal scanner) and 85 in `TriageTests` (activity text, feature
+switches, geometry, placement and card anchoring, status item width, hook reconnect, island measurement,
+session store, terminal sessions). (An earlier version of this document had the two counts swapped.)
 
 Not covered by automated tests, and checked by hand on the author's machine: the panel on real hardware,
 hover timing, Screen Recording behavior, approvals per host app, and release notarization. Verified live:
@@ -325,33 +346,32 @@ decision or an account action.
 1. (needs you) Ask GitHub Support to purge the old commit `30739294c171cb750729a14cea02880f2edf3dee`
    (blobs `517da5a590`, `c6056bd1cc`, `96d1a4fac2`); then delete `/tmp/triage-pre-purge.bundle` and
    `/tmp/triage-pre-rewrite.bundle`.
-2. Update stale text: the README status line still says "early (0.1)" and the Settings paragraph mentions
-   "Appearance"; the changelog "Unreleased" section holds the demo tooling.
-3. (needs you) Upload `docs/media/social.png` in the repo's social preview setting (GitHub has no API).
-4. Watch the Apple ID app-specific password and `TAP_GITHUB_TOKEN` for expiry before the next tag.
+2. (needs you) Upload `docs/media/social.png` in the repo's social preview setting (GitHub has no API).
+3. Watch the Apple ID app-specific password and `TAP_GITHUB_TOKEN` for expiry before the next tag.
 
-**Next: 0.2.1 or 0.3.0**
+**Next: 0.3.x**
 
-5. Live-check terminals that are on the hand-back list but untested (Ghostty first, then iTerm2, Warp, kitty,
+4. Live-check terminals that are on the hand-back list but untested (Ghostty first, then iTerm2, Warp, kitty,
    Alacritty, WezTerm); verify terminal-row jumping and command discovery in Ghostty and Kaku.
-6. Review the 28 saved always-allow rules in the project's `.claude/settings.local.json` (a risk review;
+5. Review the 28 saved always-allow rules in the project's `.claude/settings.local.json` (a risk review;
    nothing changed without your say-so).
-7. Per-agent identity: add an `agent` field to the wire protocol, detect other agents by process name, and
+6. Per-agent identity: add an `agent` field to the wire protocol, detect other agents by process name, and
    show the agent's own name and icon, instead of only the host app's icon.
-8. Reintroduce "Always allow" only with a card that shows the exact rule that will be saved and a way to
+7. Reintroduce "Always allow" only with a card that shows the exact rule that will be saved and a way to
    narrow wildcards (D6).
-9. Re-run `brew audit` once Command Line Tools are current and fix what it reports.
+8. Re-run `brew audit` once Command Line Tools are current and fix what it reports.
 
 **Later**
 
-10. Test a Mac with a notch and one with no cutout; make the fallback pill a supported mode, not a guess.
-11. Multi-display behavior: pick which display carries the pill, and handle display hot-plug.
-12. A small recorded-event replay harness so island behavior can be tested without real agents.
-13. Revisit D1 when new SDKs ship; if a public Live Activity API appears for macOS, the session layer, hooks
+9. Try the menu bar placement on a MacBook without an island, and on a notch MacBook with the lid closed.
+10. Multi-display behavior: which display's menu bar carries the status item and anchors the card, and
+    display hot-plug while a request is pending.
+11. A small recorded-event replay harness so island behavior can be tested without real agents.
+12. Revisit D1 when new SDKs ship; if a public Live Activity API appears for macOS, the session layer, hooks
     and settings are reusable and only the presentation layer changes.
-14. Send input, stop and start from the card, only if there is a clear, safe use. These were in the first
+13. Send input, stop and start from the card, only if there is a clear, safe use. These were in the first
     plan and remain unbuilt.
-15. A website using the existing clips, `social.png` and the `<video>` snippet in `docs/media/README.md`.
+14. A website using the existing clips, `social.png` and the `<video>` snippet in `docs/media/README.md`.
 
 **Risks to watch**
 

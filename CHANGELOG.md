@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
+- **Menu bar placement.** On a display with no Dynamic Island (an external monitor, or a MacBook without
+  one) triage now lives in the menu bar: a pill showing the triage mark (three graduated dots, lit for the
+  current status), "All clear" / "N active" / "N pending", with the card dropping below it. It is shaded
+  and sized like the system's own menu bar pills and has a fixed width, so it never shifts the other
+  items. A click opens the card (frosted like the system's own menu bar cards), a click elsewhere
+  closes it, and a pending request still opens it.
+  Settings > Pill > Placement chooses Automatic (the default), Beside the island, or In the menu bar.
+  The width probe and its Screen Recording request are not used in this placement.
 - Demo clips can use a real wallpaper (or a light backdrop) behind the island.
 - Scripted demo mode and recording scripts for the README/website animations (approval story, the pill
   alone, a Live Activity making room) and the social image (`--demo-story`; does nothing unless passed).

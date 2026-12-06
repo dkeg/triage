@@ -35,9 +35,10 @@ box; any other agent can use it by sending a small hook event ([see below](#usin
   and others.
 - Works with agents running in terminals, in Subspace, in Cursor, and in the Claude Code desktop app.
 
-> **Status: early (0.1).** Built and tested on a 16" MacBook Pro with a Dynamic Island on macOS 27.
-> It needs macOS 14 or later. On a Mac with a notch, or without one, it falls back to a floating
-> pill, but that hasn't been tried.
+> **Status: early.** Built on a 16" MacBook Pro with a Dynamic Island on macOS 27. It needs macOS 14
+> or later. On a display with no island (an external monitor, or a MacBook without one) triage sits in
+> the menu bar instead (Settings > Pill > Placement); that has been tried on an external monitor, not yet
+> on a notch-less MacBook.
 
 ## Install
 
@@ -147,7 +148,7 @@ Finder** button), then relaunch triage.
 
 Open from the menu-bar icon: which terminals to list (running only, or idle ones too), whether to
 show command arguments (secret-looking values like tokens and URL credentials are masked, but that's
-a heuristic, so turn arguments off if you share your screen), rows per section, hover and open behavior, which side of the island the pill sits on,
+a heuristic, so turn arguments off if you share your screen), rows per section, hover and open behavior, where triage sits (beside the island, or in the menu bar; Automatic picks by display), which side of the island the pill sits on,
 how often it cycles, vertical position, collapsed width (Compact, Wide or Auto), how long an
 auto-opened card stays, and start at login.
 
