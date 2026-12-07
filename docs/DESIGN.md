@@ -14,8 +14,9 @@ there. Claude Code is supported through its hooks. Any other agent can send the 
 
 What it does today:
 
-- A flat status pill beside the island: "All clear" and "N active" alternate; a red flashing "N pending"
-  appears when something needs you.
+- A flat status pill beside the island (or in the menu bar): the triage mark and one number. The lit dot
+  says what it counts: green for active agents, amber for agents waiting on you, red and flashing for
+  pending requests.
 - An expandable card with the full command, tool description, edit preview, project and branch for each
   request, with Deny and Approve.
 - A live list of agent sessions (activity text, elapsed time) and running terminals (folder, command,

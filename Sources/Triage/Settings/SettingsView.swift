@@ -12,7 +12,6 @@ struct SettingsView: View {
     @AppStorage(Pref.pillWidth) private var pillWidth = PillWidthMode.wide.rawValue
     @AppStorage(Pref.pillSide) private var pillSide = PillSide.left.rawValue
     @AppStorage(Pref.placement) private var placement = PlacementPreference.automatic.rawValue
-    @AppStorage(Pref.rotateSeconds) private var rotateSeconds = 3.5
     @AppStorage(Pref.pillNudge) private var pillNudge = 0.0
     @AppStorage(Pref.showTerminals) private var showTerminals = true
     @AppStorage(Pref.showIdleTerminals) private var showIdleTerminals = false
@@ -123,11 +122,7 @@ struct SettingsView: View {
                 }
                 Text("Fine-tune the pill's height on screen. 0.5pt is one physical pixel; the pill keeps its size.")
                     .font(.caption).foregroundStyle(.secondary)
-                LabeledContent("Cycle every") {
-                    Slider(value: $rotateSeconds, in: 1.5...10, step: 0.5) { Text("") }.frame(width: 160)
-                    Text(String(format: "%.1fs", rotateSeconds)).monospacedDigit().frame(width: 48)
-                }
-                Text("The pill alternates between \"All clear\" and \"N working\". Pending approvals and questions always stay on screen.")
+                Text("The pill shows the triage mark and one number. The lit dot says what it counts: red for pending requests, amber for agents waiting on you, green for active agents.")
                     .font(.caption).foregroundStyle(.secondary)
                 Group {
                     switch PillWidthMode(rawValue: pillWidth) ?? .wide {

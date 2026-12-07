@@ -32,7 +32,7 @@ final class DemoStory {
         UserDefaults.standard.setVolatileDomain([
             Pref.autoCollapseSeconds: scene == "menubar" ? 60.0 : 6.0, Pref.hoverDelay: 0.35, Pref.pillNudge: 0.0,
             Pref.rowsPerSection: 4, Pref.cardLayout: CardLayout.sideBySide.rawValue,
-            Pref.rotateSeconds: 2.2, Pref.pillSide: PillSide.left.rawValue,
+            Pref.pillSide: PillSide.left.rawValue,
             Pref.holdWhenFocused: false, Pref.showTerminals: true, Pref.avoidMenuIcons: false,
             Pref.approvalTimeout: 600.0,
             // The strip scenes show the pill only, so a request must not open the card.

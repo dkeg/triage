@@ -135,12 +135,10 @@ final class IslandController {
         }
     }
 
-    /// Reads the side and cycle-timing settings into the model (only when they changed).
+    /// Reads the pill and card settings into the model (only when they changed).
     private func applyPillPrefs() {
         let side = PillSide(rawValue: defaults.string(forKey: Pref.pillSide) ?? "") ?? .left
         if model.pillSide != side { model.pillSide = side }
-        let secs = defaults.object(forKey: Pref.rotateSeconds) as? Double ?? 3.5
-        if model.rotateInterval != secs { model.rotateInterval = secs }
         let rows = defaults.object(forKey: Pref.rowsPerSection) as? Int ?? 4
         if model.rowsPerSection != rows { model.rowsPerSection = rows }
         let layout = CardLayout(rawValue: defaults.string(forKey: Pref.cardLayout) ?? "") ?? .sideBySide

@@ -368,17 +368,20 @@ private struct HostIcon: View {
     }
 }
 
-/// The collapsed pill: a single status pill beside the hardware island. It rotates
-/// between "All clear" and "N working"; anything that needs you (pending approval, waiting
-/// question) takes it over and stays put.
+/// The collapsed pill: a single status pill beside the hardware island, showing the triage mark and
+/// one number.
 private struct StatusPill: View {
     let model: IslandModel
     let onOpen: () -> Void
+    private static let topExtension: CGFloat = 1, bottomExtension: CGFloat = 1.5
 
     var body: some View {
-        let pill = FlashingPill(width: IslandModel.wing, height: model.bandHeight,
+        // Taller than the band by 1pt (two pixels) at the top and 1.5pt at the bottom, so its edges line up with the
+        // system's Live Activity pill beside the island. The content stays where it was.
+        let pill = FlashingPill(width: IslandModel.wing, height: model.bandHeight + Self.topExtension + Self.bottomExtension,
                                 flashing: model.pending.count > 0, onOpen: onOpen,
-                                content: StatusRotator(model: model))
+                                content: StatusRotator(model: model).offset(y: (Self.topExtension - Self.bottomExtension) / 2))
+            .offset(y: -Self.topExtension)
         let clear = Color.clear.frame(width: IslandModel.wing, height: 1)   // keeps the island centered
         HStack(spacing: 0) {
             if model.pillSide == .left {
@@ -394,55 +397,55 @@ private struct StatusPill: View {
     }
 }
 
-/// What the pill says. Urgent states are fixed; the idle ones alternate every few seconds.
+/// What the pill shows: the triage mark (three graduated dots, the lit one saying what is counted) and
+/// one number. The same as the menu bar pill.
 private struct StatusRotator: View {
     let model: IslandModel
-    private var interval: TimeInterval { max(model.rotateInterval, 1) }
-
-    private struct Line {
-        let text: String
-        let color: Color
-        let dot: Color
-        var pulsing = false
-    }
-
-    private var lines: [Line] {
-        model.pillStatuses.map { status in
-            switch status {
-            case .pending: Line(text: status.text, color: .red, dot: .red, pulsing: true)
-            case .waiting: Line(text: status.text, color: .orange, dot: .orange, pulsing: true)
-            case .allClear: Line(text: status.text, color: .white.opacity(0.9), dot: .green)
-            case .active(let n): Line(text: status.text, color: .white.opacity(n > 0 ? 0.75 : 0.5), dot: n > 0 ? .green : .gray)
-            }
-        }
-    }
 
     var body: some View {
-        let lines = self.lines
-        if lines.count == 1 {
-            row(lines[0])
-        } else {
-            TimelineView(.periodic(from: .now, by: interval)) { ctx in
-                let i = Int(ctx.date.timeIntervalSinceReferenceDate / interval) % lines.count
-                ZStack {
-                    row(lines[i])
-                        .id(i)
-                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
-                                                removal: .move(edge: .top).combined(with: .opacity)))
-                }
-                .animation(.easeInOut(duration: 0.45), value: i)
-            }
-            .clipped()
+        let status = model.pillStatus
+        let color: Color = switch status {
+        case .pending: .red
+        case .waiting: .orange
+        case .active(let n): .white.opacity(n > 0 ? 0.9 : 0.5)
         }
-    }
-
-    private func row(_ l: Line) -> some View {
         HStack(spacing: 7) {
-            PulsingDot(color: l.dot, pulsing: l.pulsing)
-            Text(l.text)
+            TriageMark(level: status.level, pulsing: status.level == .red || status.level == .amber)
+            Text("\(status.count)")
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(l.color)
+                .monospacedDigit()
+                .foregroundStyle(color)
                 .lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(status.text)
+    }
+}
+
+/// The triage mark: three graduated dots (red, amber, green, as in the app icon). The dot for the current
+/// level is lit (and pulses when something needs you); the others are dim.
+struct TriageMark: View {
+    let level: MarkLevel
+    var pulsing = false
+    @State private var dim = false
+
+    private static let dots: [(size: CGFloat, color: Color, level: MarkLevel)] = [
+        (7, Color(red: 1.00, green: 0.30, blue: 0.30), .red),
+        (5.5, Color(red: 1.00, green: 0.69, blue: 0.13), .amber),
+        (4, Color(red: 0.20, green: 0.78, blue: 0.35), .green),
+    ]
+
+    var body: some View {
+        HStack(spacing: 2.5) {
+            ForEach(Self.dots, id: \.size) { dot in
+                let lit = dot.level == level
+                Circle().fill(dot.color).frame(width: dot.size, height: dot.size)
+                    .opacity(lit ? (pulsing && dim ? 0.5 : 1) : 0.28)
+            }
+        }
+        .onAppear {
+            guard pulsing else { return }
+            withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { dim = true }
         }
     }
 }

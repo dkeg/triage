@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The pill shows the triage mark and one number**, beside the island and in the menu bar alike. The lit
+  dot says what the number counts: red (flashing) for pending requests, amber for agents waiting on you,
+  green for active agents, none lit at 0. It no longer cycles between "All clear" and "N active", so
+  Settings > Pill no longer has "Cycle every". The menu bar pill is narrower, and its capsule reaches one
+  pixel lower to sit on the same rows as the system's pills. VoiceOver still reads the full status.
+
 ## 0.3.1
 
 - **Automatic placement follows the main display.** With a MacBook open next to an external monitor

@@ -17,7 +17,6 @@ enum Pref {
     static let pillWidth = "pillWidth"
     static let pillSide = "pillSide"
     static let placement = "placement"
-    static let rotateSeconds = "rotateSeconds"
     static let pillNudge = "pillNudge"
     static let hooksReconnectDeclined = TriagePaths.hooksDeclinedKey
     static let showTerminals = "showTerminals"

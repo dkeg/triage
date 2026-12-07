@@ -80,11 +80,11 @@ final class PlacementTests: XCTestCase {
 
 final class PillStatusViewTests: XCTestCase {
     func testTheMenuBarItemHasOneFixedWidth() {
-        // The text changes ("All clear", "3 pending"); the item must not resize, or the other menu bar
-        // items move. It is a whole number of points and wide enough for the longest text plus the mark.
+        // The number changes ("0", "3", "12"); the item must not resize, or the other menu bar items move.
+        // It is a whole number of points, wide enough for the mark and two digits, and compact.
         let w = PillStatusView.fixedWidth
         XCTAssertEqual(w, w.rounded())
-        XCTAssertGreaterThan(w, 70)
-        XCTAssertLessThan(w, 160)
+        XCTAssertGreaterThan(w, 50)
+        XCTAssertLessThan(w, 90)
     }
 }

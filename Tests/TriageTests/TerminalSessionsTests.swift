@@ -180,21 +180,26 @@ final class SectionLayoutTests: XCTestCase {
         XCTAssertEqual(m.activeAgentCount, 0)
     }
 
-    func testIdlePillAlwaysCyclesBetweenAllClearAndTheActiveCount() {
+    func testIdlePillShowsTheActiveCount() {
         let m = IslandModel()
-        XCTAssertEqual(m.pillStatuses, [.allClear, .active(0)])            // cycles even with nothing running
-        XCTAssertEqual(m.pillStatuses.map(\.text), ["All clear", "0 active"])
+        XCTAssertEqual(m.pillStatus, .active(0))
+        XCTAssertEqual(m.pillStatus.count, 0)
+        XCTAssertEqual(m.pillStatus.level, .idle)
+        XCTAssertEqual(m.pillStatus.text, "All clear")                     // what VoiceOver reads
         m.sessions = [Session(name: "a", source: .claudeCode, state: .running, detail: ""),
                       Session(name: "b", source: .claudeCode, state: .idle, detail: "")]
-        XCTAssertEqual(m.pillStatuses.map(\.text), ["All clear", "1 active"])
+        XCTAssertEqual(m.pillStatus, .active(1))
+        XCTAssertEqual(m.pillStatus.level, .green)
     }
 
-    func testUrgentStatesStandAloneAndDoNotCycle() {
+    func testUrgentStatesOutrankTheActiveCount() {
         let m = IslandModel()
         m.sessions = [Session(name: "a", source: .claudeCode, state: .needsInput, detail: "")]
-        XCTAssertEqual(m.pillStatuses, [.waiting(1)])
+        XCTAssertEqual(m.pillStatus, .waiting(1))
+        XCTAssertEqual(m.pillStatus.level, .amber)
         m.addPermission(HookEvent.decode(Data(#"{"hook_event_name":"PermissionRequest","session_id":"p","tool_name":"Bash"}"#.utf8))!) { _ in }
-        XCTAssertEqual(m.pillStatuses, [.pending(1)])                       // a request outranks a waiting question
+        XCTAssertEqual(m.pillStatus, .pending(1))                          // a request outranks a waiting question
+        XCTAssertEqual(m.pillStatus.level, .red)
     }
 }
 

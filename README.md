@@ -23,8 +23,9 @@ A menu-bar app that shows your **AI coding agent** sessions around the MacBook P
 and lets you approve or deny permission requests from there. Claude Code is supported out of the
 box; any other agent can use it by sending a small hook event ([see below](#using-triage-with-other-agents)).
 
-- **A small status pill** next to the island: "All clear", "N working", and a red flashing
-  "N pending" when something is waiting on you.
+- **A small status pill** next to the island (or in the menu bar): the triage mark and one number.
+  The lit dot says what it counts: green for active agents, amber for agents waiting on you, and a
+  red flashing count when a request is pending.
 - **Approve or deny** from an expanded card that shows the full command, the tool's
   description, a before/after preview for edits, and the project and branch.
 - **See what each session is doing** ("Editing X.swift", "Running: swift build") with a timer.

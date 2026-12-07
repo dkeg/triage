@@ -4,20 +4,34 @@ import TriageCore
 
 enum IslandMode: Equatable { case collapsed, peek, expanded }
 
-/// What the collapsed pill can say. Urgent states stand alone; otherwise it alternates between
-/// "All clear" and the number of active agents (even when that is 0).
+/// What the collapsed pill shows: the triage mark and one number. The lit dot says what the number
+/// counts: red for pending requests, amber for agents waiting on you, green for active agents (none lit at 0).
 enum PillStatus: Equatable {
-    case pending(Int), waiting(Int), allClear, active(Int)
+    case pending(Int), waiting(Int), active(Int)
 
+    var count: Int {
+        switch self { case .pending(let n), .waiting(let n), .active(let n): n }
+    }
+    var level: MarkLevel {
+        switch self {
+        case .pending: .red
+        case .waiting: .amber
+        case .active(let n): n > 0 ? .green : .idle
+        }
+    }
+    /// Spoken by VoiceOver.
     var text: String {
         switch self {
         case .pending(let n): "\(n) pending"
         case .waiting(let n): "\(n) waiting"
-        case .allClear: "All clear"
+        case .active(0): "All clear"
         case .active(let n): "\(n) active"
         }
     }
 }
+
+/// Which dot of the triage mark is lit.
+enum MarkLevel { case red, amber, green, idle }
 
 /// How the open card arranges agents and terminals when both are present.
 enum CardLayout: String, CaseIterable, Identifiable {
@@ -73,8 +87,6 @@ final class IslandModel {
     var rowsPerSection = 4
     var cardLayout: CardLayout = .sideBySide
     var pillSide: PillSide = .left
-    /// Seconds between "All clear" and "N working".
-    var rotateInterval: TimeInterval = 3.5
     /// System island width measured by the probe (Auto mode), in points.
     var measuredIslandWidth: CGFloat?
     /// The system island is showing something large (Spotlight/Siri): hide the pill meanwhile.
@@ -120,11 +132,11 @@ final class IslandModel {
     /// Agent sessions that are working or waiting on you (shown in the Agents header).
     var activeAgentCount: Int { sessions.filter { $0.state == .running || $0.state == .needsInput }.count }
 
-    /// The statuses the pill shows: one fixed urgent state, or the idle pair that it alternates between.
-    var pillStatuses: [PillStatus] {
-        if !pending.isEmpty { return [.pending(pending.count)] }
-        if needsInputCount > 0 { return [.waiting(needsInputCount)] }
-        return [.allClear, .active(activeAgentCount)]
+    /// What the pill shows: the most urgent state, else the number of active agents.
+    var pillStatus: PillStatus {
+        if !pending.isEmpty { return .pending(pending.count) }
+        if needsInputCount > 0 { return .waiting(needsInputCount) }
+        return .active(activeAgentCount)
     }
 
     /// What the pill calls "waiting": approvals and questions, i.e. an agent blocked on you.
