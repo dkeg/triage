@@ -30,13 +30,13 @@ final class DemoStory {
     /// Preferences for this process only (the argument domain outranks stored values and writes nothing).
     static func installOverrides() {
         UserDefaults.standard.setVolatileDomain([
-            Pref.autoCollapseSeconds: 6.0, Pref.hoverDelay: 0.35, Pref.pillNudge: 0.0,
+            Pref.autoCollapseSeconds: scene == "menubar" ? 60.0 : 6.0, Pref.hoverDelay: 0.35, Pref.pillNudge: 0.0,
             Pref.rowsPerSection: 4, Pref.cardLayout: CardLayout.sideBySide.rawValue,
             Pref.rotateSeconds: 2.2, Pref.pillSide: PillSide.left.rawValue,
             Pref.holdWhenFocused: false, Pref.showTerminals: true, Pref.avoidMenuIcons: false,
             Pref.approvalTimeout: 600.0,
             // The strip scenes show the pill only, so a request must not open the card.
-            Pref.autoOpenOnAttention: scene == "approval",
+            Pref.autoOpenOnAttention: scene == "approval" || scene == "menubar",
         ], forName: UserDefaults.argumentDomain)
     }
 
@@ -85,6 +85,7 @@ final class DemoStory {
         switch Self.scene {
         case "pill": await runPill()
         case "music": await runMusic()
+        case "menubar": await runMenuBar()
         default: await runApproval()
         }
         NSApp.presentationOptions = []
@@ -108,6 +109,16 @@ final class DemoStory {
         await at(3.8); sendRequest()
         await at(7.0); controller.resolve(approve: true)
         await at(11.2)
+    }
+
+    /// The menu bar placement, for stills (scripts/demo/menubar-stills.sh): idle, working, then a request that
+    /// flashes the pill and opens the card, which then stays open. The real menu bar stays visible, so the
+    /// stage covers only the screen below it.
+    private func runMenuBar() async {
+        await at(5.0); startWorking()
+        await at(11.0); sendRequest()
+        await at(26.0); addTerminals()
+        await at(40.0)
     }
 
     /// A Live Activity (music) opens in the island; the pill slides aside, then back.
@@ -187,9 +198,19 @@ final class DemoStory {
     // MARK: Stage
 
     private func buildStage() {
-        guard let screen = IslandGeometry.preferredScreen() else { return }
-        NSApp.setActivationPolicy(.regular)
-        let w = StageWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        let menuBarScene = Self.scene == "menubar"
+        // The menu bar scene is about a display with no island, so use one if there is one.
+        let screen: NSScreen
+        if menuBarScene, let plain = NSScreen.screens.first(where: { $0.safeAreaInsets.top == 0 }) { screen = plain }
+        else if let preferred = IslandGeometry.preferredScreen() { screen = preferred }
+        else { return }
+        // The menu bar scene stays an accessory app: switching to a regular app right after the status item
+        // is installed leaves the item without a place in the menu bar (and adds the app's own menus to it).
+        if !menuBarScene { NSApp.setActivationPolicy(.regular) }
+        // Below the menu bar only, so the real status item (the pill) shows over the stage.
+        var frame = screen.frame
+        if menuBarScene { frame.size.height = screen.visibleFrame.maxY - frame.minY }
+        let w = StageWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         w.level = .floating
         w.isOpaque = true
         w.backgroundColor = .black
@@ -210,10 +231,10 @@ final class DemoStory {
         }
         w.contentView = NSHostingView(rootView: StageView(centerX: center, islandMidX: cutoutMid, island: island, marker: marker,
                                                           backdrop: Self.backdrop, wallpaper: wallpaper))
-        w.setFrame(screen.frame, display: true)
+        w.setFrame(frame, display: true)
         w.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        NSApp.presentationOptions = [.hideMenuBar, .hideDock]
+        if !menuBarScene { NSApp.presentationOptions = [.hideMenuBar, .hideDock] }
         stage = w
     }
 }

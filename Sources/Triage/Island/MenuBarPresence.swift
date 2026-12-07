@@ -309,7 +309,10 @@ final class PillStatusView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let h = Self.height(in: bounds)
-        let rect = NSRect(x: 0, y: (bounds.height - h) / 2, width: bounds.width, height: h)
+        // Half a point below the view's center: the capsule then covers the same pixel rows as the system's
+        // pills (measured: a row above and below was each about half covered before). This view isn't
+        // flipped, so a lower y is further down the screen.
+        let rect = NSRect(x: 0, y: (bounds.height - h) / 2 - 0.5, width: bounds.width, height: h)
         let capsule = NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2)
         NSColor.black.withAlphaComponent(Self.fillAlpha).setFill(); capsule.fill()
         if flashing {

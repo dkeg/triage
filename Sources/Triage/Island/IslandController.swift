@@ -26,8 +26,11 @@ final class IslandController {
     }
 
     private static func wantedPlacement() -> PillPlacement {
-        guard !DemoStory.isEnabled else { return .island }
-        let hasCutout = (IslandGeometry.preferredScreen()?.safeAreaInsets.top ?? 0) > 0
+        if DemoStory.isEnabled { return DemoStory.scene == "menubar" ? .menuBar : .island }
+        // Decided by the primary display (the one with the menu bar, set in System Settings > Displays),
+        // not by whether any display has a cutout: with the lid open and an external monitor as main,
+        // the work happens on the external one, so the pill belongs in its menu bar.
+        let hasCutout = (NSScreen.screens.first?.safeAreaInsets.top ?? 0) > 0
         return PlacementPlanner.resolve(placementPreference, screenHasCutout: hasCutout)
     }
     private var panel: IslandPanel?
@@ -162,7 +165,7 @@ final class IslandController {
     /// Chooses between the island panel and the menu bar item from the setting and the display in
     /// use, and switches live (plugging in or unplugging a monitor changes the answer).
     func applyPlacement() {
-        guard !DemoStory.isEnabled, panel != nil else { return }
+        guard !DemoStory.isEnabled || DemoStory.scene == "menubar", panel != nil else { return }
         let wanted = Self.wantedPlacement()
         guard wanted != appliedPlacement else { return }
         TriageLog.write("placement: \(appliedPlacement.map { "\($0)" } ?? "none") -> \(wanted)")

@@ -25,7 +25,7 @@ enum PillPlacement: Equatable {
 }
 
 enum PlacementPlanner {
-    /// `screenHasCutout` is about the display triage would use (the one with the island, else the main one).
+    /// `screenHasCutout` is about the primary display (the one with the menu bar).
     /// An explicit choice always wins, even without a cutout (the island placement then uses its
     /// synthetic pill).
     static func resolve(_ preference: PlacementPreference, screenHasCutout: Bool) -> PillPlacement {
