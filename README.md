@@ -9,8 +9,8 @@
 <summary>More clips: the pill's alert state, and making room for a Live Activity</summary>
 
 <p align="center">
-  <img src="docs/media/triage-pill-wallpaper.gif" alt="The status pill cycling between All clear and active counts, flashing red when a request is pending, then returning to normal after approval" width="720"><br>
-  <sub>The pill alone: it cycles, flashes red when something needs you, and settles after you approve.</sub>
+  <img src="docs/media/triage-pill-wallpaper.gif" alt="The status pill showing the triage mark and the number of active agents, flashing red with 1 when a request is pending, then returning to normal after approval" width="720"><br>
+  <sub>The pill alone: the triage mark and a number. It flashes red when something needs you, and settles after you approve.</sub>
 </p>
 <p align="center">
   <img src="docs/media/triage-music-wallpaper.gif" alt="The pill sliding aside as a Live Activity opens in the Dynamic Island, then returning" width="720"><br>

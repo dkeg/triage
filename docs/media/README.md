@@ -6,15 +6,16 @@ plain stage. Regenerate after UI changes (about 90 seconds for all three; leave 
 | File | Use | Size |
 |---|---|---|
 | `triage-demo[-wallpaper].mp4` / `.webm` / `.gif` | Hero: a request opens, one click approves it, the card lists sessions and terminals (12.9s) | 1440x940 (GIF 720x470) |
-| `triage-pill[-wallpaper].mp4` / `.webm` / `.gif` | Features: the pill alone, including the red "1 pending" alert (9.8s) | 1440x220 (GIF 720x110) |
+| `triage-pill[-wallpaper].mp4` / `.webm` / `.gif` | Features: the pill alone (the triage mark and a number), including the red pending alert (9.8s) | 1440x220 (GIF 720x110) |
 | `triage-music[-wallpaper].mp4` / `.webm` / `.gif` | Features: the pill slides aside when a Live Activity opens in the island (7.8s) | 1440x220 (GIF 720x110) |
 | `*-poster.png` | Video placeholder frames | 1440 wide |
 | `social.png` | Social/link preview image | 1200x630 |
 
-**The `*-wallpaper.*` files are the primary set** (the README uses them): the same story on a real desktop
-wallpaper (a still frame from the macOS "Aerial" blue-streak wallpaper). The files without the suffix are the
-same clips on a plain dark stage, for pages where a quieter backdrop suits better. The wallpaper is Apple's
-artwork.
+**The `*-wallpaper.*` files are the primary set** (the README uses them). They were last recorded with
+`BACKDROP=wallpaper` and no `WALLPAPER` image, on a desktop picture the demo could not read, so they show the
+plain stage too (a soft grey-blue glow). Earlier versions used a still frame from the macOS "Aerial" wallpaper
+(Apple's artwork). The files without the suffix are the same clips on the plain dark stage, recorded before the
+pill showed the triage mark and a number.
 
 The Live Activity in `triage-music` is a stand-in drawn by the demo (no real music or album art).
 

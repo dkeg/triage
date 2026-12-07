@@ -106,18 +106,19 @@ for f in "$NAME.mp4" "$NAME.webm"; do
   LEN=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")
   python3 -c "import sys; sys.exit(0 if abs($LEN - $DUR) < 0.15 else 1)" || { echo "ERROR: $f is ${LEN}s, expected ${DUR}s; refusing to keep it (it may show the real desktop)" >&2; rm -f "$NAME".{mp4,webm,gif} "$NAME-poster.png"; exit 1; }
 done
-# Safety (works for any backdrop): the left and right edges of the frame are never covered by the pill or card,
+# Safety (works for any backdrop): the outer 24px (12pt) of the left and right edges are never covered by the pill or
+# card (the two-column card leaves about 20pt on each side; a wider strip caught its corners on a lighter stage),
 # so they must stay the same in every frame. A frame showing the real desktop would change them.
 python3 - "$NAME.mp4" <<'PY' || { echo "ERROR: $NAME.mp4 has frames whose edges change (the real desktop may be showing); refusing to keep it" >&2; rm -f "$NAME".{mp4,webm,gif} "$NAME-poster.png"; exit 1; }
 import subprocess, sys
 src = sys.argv[1]
 worst = 0.0
-for crop in ("crop=96:ih:0:0", "crop=96:ih:iw-96:0"):
+for crop in ("crop=24:ih:0:0", "crop=24:ih:iw-24:0"):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-vf", f"fps=30,{crop},scale=24:-2,format=gray", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
                          capture_output=True).stdout
     probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height", "-of", "csv=p=0", src],
                            capture_output=True, text=True).stdout.split()[0]
-    fh = int(round(int(probe) * 24 / 96 / 2) * 2)
+    fh = int(round(int(probe) / 2) * 2)
     n = 24 * fh
     frames = [raw[i * n:(i + 1) * n] for i in range(len(raw) // n)]
     base = frames[0]
