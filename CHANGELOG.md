@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.1
+
+- **Automatic placement follows the main display.** With a MacBook open next to an external monitor
+  set as the main display, triage now uses the menu bar on that monitor instead of the laptop's island.
+  It still switches live when the main display changes or a monitor is plugged in or out.
+- **The menu bar pill looks the same on every display.** On the display without focus it used to lose
+  its capsule (only the text showed), and on a Retina display beside a standard one it looked jagged.
+  It is now redrawn sharply on each display.
+- The menu bar pill matches the height of the system's Live Activity pills, and is no longer cut off
+  (flat, with pointed ends) on the shorter menu bar beside the notch.
+- Scripted demo scene for the menu bar placement (`--demo-scene=menubar`) and
+  `scripts/demo/menubar-stills.sh` to capture stills of it.
+
+If the pill doesn't appear at all, check any menu bar manager (Bartender, Ice): they can hide new items,
+and items they hide don't show in System Settings > Menu Bar.
+
 ## 0.3.0
 
 - **Menu bar placement.** On a display with no Dynamic Island (an external monitor, or a MacBook without
