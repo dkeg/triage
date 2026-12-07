@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - **The pill shows the triage mark and one number**, beside the island and in the menu bar alike. The lit
   dot says what the number counts: red (flashing) for pending requests, amber for agents waiting on you,
