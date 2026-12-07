@@ -47,15 +47,15 @@ On a display with no island, the pill sits in the menu bar beside the system's o
 drops below it. With a MacBook open next to a monitor, Automatic follows whichever display is the main one.
 
 <p align="center">
-  <img src="docs/media/menubar/1-idle-pill.png" alt="The triage pill reading All clear in the menu bar, next to a Live Activity pill and other menu bar icons" width="340"><br>
+  <img src="docs/media/menubar/1-idle-pill.png" alt="The triage pill in the menu bar showing the triage mark and a green 1 (one agent working), next to a Live Activity pill and other menu bar icons" width="300"><br>
   <sub>The pill when nothing needs you.</sub>
 </p>
 <p align="center">
-  <img src="docs/media/menubar/2-request-card.png" alt="The pill flashing 1 pending in red, with the card open below it showing an Edit request with a diff, Deny and Approve buttons, and three agent sessions" width="720"><br>
+  <img src="docs/media/menubar/2-request-card.png" alt="The pill flashing a red 1 (one pending request), with the card open below it showing an Edit request with a diff, Deny and Approve buttons, and three agent sessions" width="700"><br>
   <sub>A request flashes the pill and opens the card.</sub>
 </p>
 <p align="center">
-  <img src="docs/media/menubar/3-card-with-terminals.png" alt="The same card with a Terminals column listing npm run dev and docker compose up next to the agent sessions" width="720"><br>
+  <img src="docs/media/menubar/3-card-with-terminals.png" alt="The same card with a Terminals column listing npm run dev and docker compose up next to the agent sessions" width="700"><br>
   <sub>Agents and running terminals side by side. The sessions shown are made up.</sub>
 </p>
 
