@@ -373,15 +373,13 @@ private struct HostIcon: View {
 private struct StatusPill: View {
     let model: IslandModel
     let onOpen: () -> Void
-    private static let topExtension: CGFloat = 1, bottomExtension: CGFloat = 1.5
 
     var body: some View {
-        // Taller than the band by 1pt (two pixels) at the top and 1.5pt at the bottom, so its edges line up with the
-        // system's Live Activity pill beside the island. The content stays where it was.
-        let pill = FlashingPill(width: IslandModel.wing, height: model.bandHeight + Self.topExtension + Self.bottomExtension,
+        // Exactly the band: the same rows as the hardware island beside it (measured: both cover the
+        // same 33pt). Solid black with no rim at rest, like the island.
+        let pill = FlashingPill(width: IslandModel.wing, height: model.bandHeight,
                                 flashing: model.pending.count > 0, onOpen: onOpen,
-                                content: StatusRotator(model: model).offset(y: (Self.topExtension - Self.bottomExtension) / 2))
-            .offset(y: -Self.topExtension)
+                                content: StatusRotator(model: model))
         let clear = Color.clear.frame(width: IslandModel.wing, height: 1)   // keeps the island centered
         HStack(spacing: 0) {
             if model.pillSide == .left {
@@ -466,8 +464,9 @@ private struct FlashingPill<C: View>: View {
             .frame(width: width, height: height)
             .background(shape.fill(Color.black))
             .background(shape.fill(Color.red.opacity(flashing ? (on ? 0.35 : 0.05) : 0)))
-            .overlay(shape.strokeBorder(flashing ? Color.red.opacity(on ? 0.95 : 0.35) : Color.white.opacity(0.2),
-                                        lineWidth: flashing ? 2 : 1.5))
+            // No rim at rest: the hardware island beside it has none, and a grey rim reads as background,
+            // making the black look shorter than the island. Only the pending alert gets one.
+            .overlay(shape.strokeBorder(Color.red.opacity(flashing ? (on ? 0.95 : 0.35) : 0), lineWidth: 2))
             // Flat like the hardware island; only the pending alert glows.
             .shadow(color: flashing ? Color.red.opacity(on ? 0.6 : 0.1) : .clear, radius: flashing ? 10 : 0, y: flashing ? 3 : 0)
             .contentShape(shape)

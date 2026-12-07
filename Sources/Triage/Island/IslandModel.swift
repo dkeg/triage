@@ -144,8 +144,9 @@ final class IslandModel {
     var needsInputCount: Int { sessions.filter { $0.state == .needsInput }.count }
     var waitingCount: Int { needsInputCount }
 
-    /// The hardware island floats about this far below the top screen edge; we match it.
-    static let baseTopInset: CGFloat = 8
+    /// The hardware island floats this far below the top screen edge; we match it (measured on a 16" MacBook
+    /// Pro: the island with a Live Activity covers pixel rows 13-78, i.e. 6.5pt down and 33pt tall).
+    static let baseTopInset: CGFloat = 6.5
     /// Fixed pill height, so moving the pill never resizes it.
     static let pillHeight: CGFloat = 33
     /// How far the pill is nudged up from its base position, in points (0.5pt = 1 physical pixel).

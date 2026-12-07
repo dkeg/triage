@@ -309,7 +309,7 @@ private struct StageView: View {
             .opacity(open)
         }
         .frame(width: island.width, height: 33)
-        .position(x: islandMidX, y: 8 + 16.5)
+        .position(x: islandMidX, y: IslandModel.baseTopInset + IslandModel.pillHeight / 2)   // where the real island is
     }
 }
 

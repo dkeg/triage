@@ -7,6 +7,9 @@
   green for active agents, none lit at 0. It no longer cycles between "All clear" and "N active", so
   Settings > Pill no longer has "Cycle every". The menu bar pill is narrower, and its capsule reaches one
   pixel lower to sit on the same rows as the system's pills. VoiceOver still reads the full status.
+- Beside the island the pill now covers exactly the same rows as the hardware island (measured: 6.5pt down,
+  33pt tall; it sat 1pt low before), and it has no grey rim at rest, like the island. If you had moved it
+  with Settings > Pill > "Move pill up", set that back to 0.
 
 ## 0.3.1
 
