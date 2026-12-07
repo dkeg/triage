@@ -22,9 +22,14 @@ if pid=$(pgrep -x Triage | head -1) && [ -n "$pid" ]; then
   RESTORE_APP="${cmd%%/Contents/MacOS/*}"
   rest="${cmd#*/Contents/MacOS/Triage}"; RESTORE_ARGS="${rest# }"
 fi
+# A normal quit, not a kill, so the menu bar item is removed cleanly.
+quit_triage() {
+  osascript -e 'tell application id "io.github.dkeg.triage" to quit' >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do pgrep -x Triage >/dev/null || return 0; sleep 0.5; done
+  pkill -x Triage 2>/dev/null || true; sleep 1
+}
 restore() {
-  pkill -x Triage 2>/dev/null || true
-  sleep 1
+  quit_triage
   if [ -n "$RESTORE_APP" ]; then
     # shellcheck disable=SC2086
     open -n "$RESTORE_APP" ${RESTORE_ARGS:+--args $RESTORE_ARGS}
@@ -32,7 +37,7 @@ restore() {
 }
 trap restore EXIT
 
-pkill -x Triage 2>/dev/null || true; sleep 1
+quit_triage
 rm -f /tmp/triage-demo-go /tmp/triage-demo-t0
 open -n "$ROOT/build/Triage.app" --args --demo-story --demo-scene=menubar --demo-backdrop=wallpaper
 for _ in $(seq 1 100); do [ -f /tmp/triage-demo-t0 ] && break; sleep 0.2; done
