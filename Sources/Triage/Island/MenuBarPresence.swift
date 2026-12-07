@@ -57,11 +57,12 @@ final class MenuBarPresence {
             // The status item's window (30pt) is taller than its button (22pt), which has its origin at the
             // top. The pill reaches 2pt above and 1pt below the button: that is what matches the system's
             // pills on a 30pt menu bar (measured on screen against the Live Activity and app pills).
-            let b = button.bounds
-            let pill = PillStatusView(frame: NSRect(x: 0, y: -2, width: b.width, height: b.height + 3))
-            pill.autoresizingMask = [.width, .height]
-            button.addSubview(pill)
-            self.pillView = pill
+            // Drawn as the button's image, not as a view on top of it: macOS copies the item to the other
+            // displays' menu bars as an image, and only an image is redrawn at each display's scale. A
+            // custom view arrives there pixelated (Retina beside a standard display) or without its capsule.
+            button.imagePosition = .imageOnly
+            button.imageScaling = .scaleNone
+            self.pillView = PillStatusView()
         }
         self.item = item
         refresh()
@@ -179,7 +180,15 @@ final class MenuBarPresence {
         guard item != nil else { return }
         let statuses = model.pillStatuses
         let current = statuses[rotateIndex % max(statuses.count, 1)]
-        pillView?.apply(line(for: current), flashing: flashing, flashOn: flashOn)
+        if let pillView, let button = item?.button {
+            pillView.apply(line(for: current), flashing: flashing, flashOn: flashOn)
+            // As tall as the system's pills (Live Activities), which reach a little past the button: the
+            // status item's window less 2pt above and below, at most 23pt (measured against a Live Activity
+            // pill on a standard-resolution display).
+            let window = button.window?.frame.height ?? (button.bounds.height + 8)
+            let height = max(18, min(window - 4, 23))
+            button.image = pillView.image(size: NSSize(width: PillStatusView.fixedWidth, height: height))
+        }
         item?.button?.setAccessibilityValue(current.text)
 
         // Calm states alternate; urgent ones stay put.
@@ -269,7 +278,7 @@ private final class BlockMenuItem: NSMenuItem {
 /// The status item's content: a translucent black capsule like the system's own menu bar pills, the
 /// triage mark (three graduated dots, as in the app icon) and a short text. The mark lights the dot
 /// for the current status and dims the others. Pending requests flash, the same as beside the island.
-final class PillStatusView: NSView {
+final class PillStatusView {
     enum Level { case red, amber, green, idle }
     struct Line { let text: String; let textColor: NSColor; let level: Level }
 
@@ -286,7 +295,7 @@ final class PillStatusView: NSView {
 
     /// The system's own menu bar pills (Live Activities, app items) fill the status item's full height and
     /// are black at about 70% so the wallpaper shows through, with no rim.
-    private static func height(in bounds: NSRect) -> CGFloat { max(18, min(bounds.height - 1, 28)) }
+    private static func height(in bounds: NSRect) -> CGFloat { bounds.height }
     private static let fillAlpha: CGFloat = 0.70
 
     /// Wide enough for the longest text the pill can show, so the width never changes.
@@ -301,20 +310,27 @@ final class PillStatusView: NSView {
 
     func apply(_ line: Line, flashing: Bool, flashOn: Bool) {
         self.line = line; self.flashing = flashing; self.flashOn = flashOn
-        needsDisplay = true
     }
 
-    /// Clicks go to the status item's button underneath.
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    /// The pill as an image that draws itself at whatever scale it is shown at.
+    func image(size: NSSize) -> NSImage {
+        let line = line, flashing = flashing, flashOn = flashOn
+        let image = NSImage(size: size, flipped: false) { rect in
+            Self.draw(in: rect, line: line, flashing: flashing, flashOn: flashOn); return true
+        }
+        image.isTemplate = false
+        return image
+    }
 
-    override func draw(_ dirtyRect: NSRect) {
-        let h = Self.height(in: bounds)
-        // Half a point below the view's center: the capsule then covers the same pixel rows as the system's
+    private static func draw(in area: NSRect, line: Line, flashing: Bool, flashOn: Bool) {
+        let h = min(height(in: area), area.height)
+        // Half a point below the area's center: the capsule then covers the same pixel rows as the system's
         // pills (measured: a row above and below was each about half covered before). This view isn't
-        // flipped, so a lower y is further down the screen.
-        let rect = NSRect(x: 0, y: (bounds.height - h) / 2 - 0.5, width: bounds.width, height: h)
+        // flipped, so a lower y is further down the screen. Never below the area, or it is cut off.
+        let y = max(area.minY, area.minY + (area.height - h) / 2 - 0.5)
+        let rect = NSRect(x: area.minX, y: y, width: area.width, height: h)
         let capsule = NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2)
-        NSColor.black.withAlphaComponent(Self.fillAlpha).setFill(); capsule.fill()
+        NSColor.black.withAlphaComponent(fillAlpha).setFill(); capsule.fill()
         if flashing {
             // Only the pending alert gets a rim, so it stands out from the system's plain pills.
             NSColor.systemRed.withAlphaComponent(flashOn ? 0.35 : 0.05).setFill(); capsule.fill()
@@ -325,7 +341,7 @@ final class PillStatusView: NSView {
         }
 
         // Mark and text sit half a point above the capsule's exact center (measured against the system's).
-        let midY = bounds.midY + 0.5
+        let midY = rect.midY + 1
         // Mark at the left edge and the text after it, so the mark never moves when the text changes.
         let attrs: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: line.textColor]
         let text = line.text as NSString
