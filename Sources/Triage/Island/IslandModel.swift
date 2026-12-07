@@ -89,6 +89,26 @@ final class IslandModel {
     var pillSide: PillSide = .left
     /// System island width measured by the probe (Auto mode), in points.
     var measuredIslandWidth: CGFloat?
+    /// The system island's top edge, in points from the screen top, measured by the probe. The island is
+    /// shorter at the top when idle (about 8.5pt) than with a Live Activity (`baseTopInset`); nil: no reading.
+    var measuredIslandTop: CGFloat?
+    private var pendingIslandTop: CGFloat?
+
+    /// How much shorter than the band the pill is at the top, to match the island beside it. Its bottom
+    /// edge stays put, as the island's does.
+    var pillTopTrim: CGFloat {
+        guard let top = measuredIslandTop else { return 0 }
+        return min(max(top - Self.baseTopInset, 0), 6)
+    }
+
+    /// Feeds one reading of the island's top edge. A change needs two agreeing readings (rounded to half a
+    /// point, one Retina pixel), so a frame caught mid-animation can't stick. A nil reading changes nothing.
+    func ingestIslandTop(_ reading: CGFloat?) {
+        guard let raw = reading else { return }
+        let top = (raw * 2).rounded() / 2
+        if top == measuredIslandTop { pendingIslandTop = nil; return }
+        if pendingIslandTop == top { measuredIslandTop = top; pendingIslandTop = nil } else { pendingIslandTop = top }
+    }
     /// The system island is showing something large (Spotlight/Siri): hide the pill meanwhile.
     var yielding = false
 

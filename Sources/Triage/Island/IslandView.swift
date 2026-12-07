@@ -375,11 +375,14 @@ private struct StatusPill: View {
     let onOpen: () -> Void
 
     var body: some View {
-        // Exactly the band: the same rows as the hardware island beside it (measured: both cover the
-        // same 33pt). Solid black with no rim at rest, like the island.
-        let pill = FlashingPill(width: IslandModel.wing, height: model.bandHeight,
+        // The same rows as the hardware island beside it: the band (the island with a Live Activity) less
+        // `pillTopTrim` at the top when the idle island is shorter. The bottom edge never moves. Solid black
+        // with no rim at rest, like the island.
+        let pill = FlashingPill(width: IslandModel.wing, height: model.bandHeight - model.pillTopTrim,
                                 flashing: model.pending.count > 0, onOpen: onOpen,
                                 content: StatusRotator(model: model))
+            .frame(height: model.bandHeight, alignment: .bottom)
+            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: model.pillTopTrim)
         let clear = Color.clear.frame(width: IslandModel.wing, height: 1)   // keeps the island centered
         HStack(spacing: 0) {
             if model.pillSide == .left {

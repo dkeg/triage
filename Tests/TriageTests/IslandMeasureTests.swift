@@ -38,6 +38,38 @@ final class IslandMeasureTests: XCTestCase {
         }
     }
 
+    func testMeasuresTheIslandsTopEdge() throws {
+        // The synthetic island spans 4...42pt from the top, below a lighter menu bar.
+        let top = try XCTUnwrap(SystemIslandMeasure.top(in: pillImage(widthPt: 136, background: 0.7), scale: 2))
+        XCTAssertEqual(top, 4, accuracy: 0.5)
+        // A wallpaper as dark as the island gives no edge: no reading, rather than a wrong one.
+        XCTAssertNil(SystemIslandMeasure.top(in: pillImage(widthPt: 136, background: 0), scale: 2))
+    }
+
+    func testRealCapturesGiveTheIdleIslandALowerTopThanALiveActivity() throws {
+        let idle = try XCTUnwrap(SystemIslandMeasure.top(in: fixture("island_idle_dark.png"), scale: 2))
+        let music = try XCTUnwrap(SystemIslandMeasure.top(in: fixture("island_music.png"), scale: 2))
+        XCTAssertEqual(idle, 8.5, accuracy: 0.5)                       // pixel row 17
+        XCTAssertEqual(music, IslandModel.baseTopInset, accuracy: 0.5)  // pixel row 13, the band's top
+    }
+
+    func testPillTopFollowsTheIslandAfterTwoAgreeingReadings() {
+        let m = IslandModel()
+        XCTAssertEqual(m.pillTopTrim, 0)                              // no reading: the Live Activity size
+        m.ingestIslandTop(8.4)
+        XCTAssertEqual(m.pillTopTrim, 0)                              // one reading isn't enough
+        m.ingestIslandTop(8.6)
+        XCTAssertEqual(m.measuredIslandTop, 8.5)
+        XCTAssertEqual(m.pillTopTrim, 8.5 - IslandModel.baseTopInset)
+        m.ingestIslandTop(nil)
+        XCTAssertEqual(m.measuredIslandTop, 8.5)                      // unreadable frames change nothing
+        m.ingestIslandTop(6.5); m.ingestIslandTop(6.5)
+        XCTAssertEqual(m.pillTopTrim, 0)
+        m.ingestIslandTop(2)
+        m.ingestIslandTop(2)
+        XCTAssertEqual(m.pillTopTrim, 0)                              // never taller than the band
+    }
+
     func testNearBlackBackgroundStillMeasures() throws {
         // The old brightness-based search gave up here; finding the island's own black edge does not.
         let w = try XCTUnwrap(SystemIslandMeasure.width(in: pillImage(widthPt: 136, background: 0.02), scale: 2))

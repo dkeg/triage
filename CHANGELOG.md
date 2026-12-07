@@ -10,6 +10,10 @@
 - Beside the island the pill now covers exactly the same rows as the hardware island (measured: 6.5pt down,
   33pt tall; it sat 1pt low before), and it has no grey rim at rest, like the island. If you had moved it
   with Settings > Pill > "Move pill up", set that back to 0.
+- The island pill follows the island's height: the idle island is about 2pt shorter at the top than one
+  showing a Live Activity, and the pill now shortens and grows with it (its bottom edge stays put). This
+  uses the same screen reading as the Auto width, so it needs Screen Recording; without it the pill keeps
+  the Live Activity height.
 
 ## 0.3.1
 

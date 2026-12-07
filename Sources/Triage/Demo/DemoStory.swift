@@ -129,10 +129,14 @@ final class DemoStory {
         await at(9.4)
     }
 
+    /// Where the idle hardware island's top edge is (measured on a 16" MacBook Pro: pixel row 17).
+    static let idleIslandTop: CGFloat = 8.5
+
     private func setMusic(_ on: Bool) {
         withAnimation(.spring(response: 0.5, dampingFraction: 0.74)) {
             island.width = on ? 137 : 59
             model.measuredIslandWidth = on ? 137 : 58
+            model.measuredIslandTop = on ? IslandModel.baseTopInset : Self.idleIslandTop
         }
     }
 
@@ -156,6 +160,7 @@ final class DemoStory {
         model.terminals = []
         model.pillWidthMode = .auto
         model.measuredIslandWidth = 58           // the idle hardware island, no screen capture needed
+        model.measuredIslandTop = Self.idleIslandTop
     }
 
     private func startWorking() {

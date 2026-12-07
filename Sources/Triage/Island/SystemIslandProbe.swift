@@ -67,6 +67,37 @@ enum SystemIslandMeasure {
 }
 
 extension SystemIslandMeasure {
+    /// Where the island's top edge is, in points from the top of the screen: the first black row at the
+    /// strip's center (the island's center). The island is shorter at the top when idle than when it shows
+    /// a Live Activity; its bottom edge doesn't move. Three columns are read and the middle value kept, so
+    /// art inside a Live Activity can't throw it off. Nil when no plausible edge is found.
+    static func top(in image: CGImage, scale: CGFloat) -> CGFloat? {
+        let w = image.width, h = image.height
+        guard w > 8, h > 8 else { return nil }
+        var buf = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &buf, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        func lum(_ x: Int, _ y: Int) -> CGFloat {
+            let i = (y * w + x) * 4                          // row 0 is the top of the screen, as in `width`
+            return (0.2126 * CGFloat(buf[i]) + 0.7152 * CGFloat(buf[i + 1]) + 0.0722 * CGFloat(buf[i + 2])) / 255
+        }
+        let limit = min(Int(20 * scale), h - 1)
+        let offsets = [-Int(10 * scale), 0, Int(10 * scale)]
+        let tops: [CGFloat] = offsets.compactMap { dx in
+            let x = w / 2 + dx
+            // The screen's top row or two read black too (above the menu bar), so start below the first
+            // row that isn't black.
+            guard x >= 0, x < w, let lit = (0...limit).first(where: { lum(x, $0) > blackLevel }),
+                  let y = (lit...limit).first(where: { lum(x, $0) <= blackLevel }) else { return nil }
+            return CGFloat(y) / scale
+        }
+        guard tops.count == 3 else { return nil }
+        let mid = tops.sorted()[1]
+        return (3...14).contains(mid) ? mid : nil
+    }
+
     /// Counts strong horizontal edges (menu bar icon and text strokes) inside `region`, given in
     /// points from the top-left of the strip. A plain wallpaper has few; icons have many.
     static func iconEdgeCount(in image: CGImage, scale: CGFloat, region: CGRect) -> Int {
@@ -157,6 +188,7 @@ final class SystemIslandProbe {
     func stop() {
         task?.cancel(); task = nil
         model.measuredIslandWidth = nil
+        model.measuredIslandTop = nil
         model.yielding = false
         model.menuIconsOverlap = false
         status = .idle
@@ -187,6 +219,7 @@ final class SystemIslandProbe {
             }
             // Unreadable frames (nil) keep the last good value instead of snapping to a fallback.
             model.ingestIslandReading(measured)
+            model.ingestIslandTop(SystemIslandMeasure.top(in: img, scale: scale))
             // Step aside when menu bar icons sit where the pill would be (e.g. revealed by a menu-bar manager).
             if UserDefaults.standard.object(forKey: Pref.avoidMenuIcons) as? Bool ?? true {
                 let region = model.pillRectInStrip(stripWidth: regionW)
