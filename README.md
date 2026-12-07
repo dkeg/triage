@@ -40,6 +40,24 @@ box; any other agent can use it by sending a small hook event ([see below](#usin
 > the menu bar instead (Settings > Pill > Placement); that has been tried on an external monitor, not yet
 > on a notch-less MacBook.
 
+### On an external monitor
+
+On a display with no island, the pill sits in the menu bar beside the system's own pills, and the card
+drops below it. With a MacBook open next to a monitor, Automatic follows whichever display is the main one.
+
+<p align="center">
+  <img src="docs/media/menubar/1-idle-pill.png" alt="The triage pill reading All clear in the menu bar, next to a Live Activity pill and other menu bar icons" width="340"><br>
+  <sub>The pill when nothing needs you.</sub>
+</p>
+<p align="center">
+  <img src="docs/media/menubar/2-request-card.png" alt="The pill flashing 1 pending in red, with the card open below it showing an Edit request with a diff, Deny and Approve buttons, and three agent sessions" width="720"><br>
+  <sub>A request flashes the pill and opens the card.</sub>
+</p>
+<p align="center">
+  <img src="docs/media/menubar/3-card-with-terminals.png" alt="The same card with a Terminals column listing npm run dev and docker compose up next to the agent sessions" width="720"><br>
+  <sub>Agents and running terminals side by side. The sessions shown are made up.</sub>
+</p>
+
 ## Install
 
 ```
@@ -148,7 +166,7 @@ Finder** button), then relaunch triage.
 
 Open from the menu-bar icon: which terminals to list (running only, or idle ones too), whether to
 show command arguments (secret-looking values like tokens and URL credentials are masked, but that's
-a heuristic, so turn arguments off if you share your screen), rows per section, hover and open behavior, where triage sits (beside the island, or in the menu bar; Automatic picks by display), which side of the island the pill sits on,
+a heuristic, so turn arguments off if you share your screen), rows per section, hover and open behavior, where triage sits (beside the island, or in the menu bar; Automatic picks by the main display), which side of the island the pill sits on,
 how often it cycles, vertical position, collapsed width (Compact, Wide or Auto), how long an
 auto-opened card stays, and start at login.
 
