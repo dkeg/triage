@@ -165,7 +165,8 @@ final class MenuBarPresence {
         let color: NSColor = switch status {
         case .pending: .systemRed
         case .waiting: .systemOrange
-        case .active(let n): NSColor.white.withAlphaComponent(n > 0 ? 0.9 : 0.5)
+        // Opaque greys, not a see-through white: only the capsule is translucent.
+        case .active(let n): NSColor(white: n > 0 ? 1 : 0.65, alpha: 1)
         }
         return .init(text: "\(status.count)", textColor: color, level: status.level)
     }
@@ -330,9 +331,10 @@ final class PillStatusView {
         var x = Self.padding
         for m in Self.marks {
             let lit = m.level == line.level
-            // The lit dot is full strength (and pulses while flashing); the others are dim.
-            let alpha: CGFloat = lit ? (flashing && !flashOn ? 0.5 : 1) : 0.28
-            m.color.withAlphaComponent(alpha).setFill()
+            // The lit dot is full strength (and pulses while flashing); the others are dim. Dimmed by
+            // darkening, not by alpha: the capsule is translucent, so a see-through dot would show the wallpaper.
+            let strength: CGFloat = lit ? (flashing && !flashOn ? 0.6 : 1) : 0.45
+            (m.color.blended(withFraction: 1 - strength, of: .black) ?? m.color).setFill()
             NSBezierPath(ovalIn: NSRect(x: x, y: midY - m.size / 2, width: m.size, height: m.size)).fill()
             x += m.size + Self.markGap
         }
