@@ -19,8 +19,8 @@
 
 </details>
 
-A menu-bar app that shows your **AI coding agent** sessions around the MacBook Pro's Dynamic Island,
-and lets you approve or deny permission requests from there. Claude Code is supported out of the
+A macOS app that shows your **AI coding agent** sessions beside the MacBook Pro's Dynamic Island,
+or in the menu bar on displays without one, and lets you approve or deny permission requests from there. Claude Code is supported out of the
 box; any other agent can use it by sending a small hook event ([see below](#using-triage-with-other-agents)).
 
 - **A small status pill** next to the island (or in the menu bar): the triage mark and one number.
