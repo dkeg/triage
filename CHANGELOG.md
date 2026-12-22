@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+
+- **The menu bar pill's mark and number are solid.** Only the black capsule is translucent now. The unlit
+  dots and the number used to be see-through as well, so the wallpaper tinted them.
+
 ## 0.3.2
 
 - **The pill shows the triage mark and one number**, beside the island and in the menu bar alike. The lit
