@@ -58,6 +58,9 @@ struct Session: Identifiable, Equatable {
     var hostBundleID: String?
     /// When the current turn started (set at the prompt, cleared when it finishes).
     var turnStartedAt: Date?
+    /// When the agent process went away, for a finished session that is kept in the card a while as "Done"
+    /// (see `IslandModel.endSession`). Nil while the process is there.
+    var endedAt: Date?
 
     /// The agent process (Claude Code) this session belongs to, from the hook's ancestor chain.
     var agentPID: Int? { meta?.chain?.first(where: { $0.name == "claude" })?.pid }

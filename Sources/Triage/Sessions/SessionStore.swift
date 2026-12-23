@@ -18,7 +18,13 @@ extension IslandModel {
            let d = sessions.firstIndex(where: { $0.externalID == nil && !$0.agentPIDs.isDisjoint(with: pids) }) {
             sessions[d].externalID = ext
         }
+        // A kept "Done" session that came back (T3 Code resumes a thread in a new process): the process scan
+        // may have listed that process as a session of its own just before this event.
+        if let pids = e.triage.map({ Set(($0.chain ?? []).filter { $0.name == "claude" }.map(\.pid)) }), !pids.isEmpty {
+            sessions.removeAll { $0.externalID == nil && !$0.agentPIDs.isDisjoint(with: pids) }
+        }
         if let i = sessions.firstIndex(where: { $0.externalID == ext }) {
+            sessions[i].endedAt = nil
             if let t = e.sessionTitle, !t.isEmpty { sessions[i].name = t }
             if let c = e.cwd { sessions[i].cwd = c }
             if let m = e.triage {
@@ -49,7 +55,7 @@ extension IslandModel {
         if e.eventName == "SessionEnd" {
             if let ext = e.sessionID, let i = sessions.firstIndex(where: { $0.externalID == ext }) {
                 dropAnsweredRequests(for: e, sessionID: sessions[i].id)
-                sessions.remove(at: i)
+                if !endSession(at: i) { sessions.remove(at: i) }
             }
             return
         }
@@ -169,10 +175,30 @@ extension IslandModel {
         markResolved(sessionID: req.sessionID)
     }
 
-    /// Drops sessions whose agent process has exited (crash, kill -9: no SessionEnd), and
-    /// long-silent sessions we can't check.
+    /// How long a finished session stays in the card after its process has gone.
+    static let keepFinished: TimeInterval = 30 * 60
+
+    /// The session's process is gone. Apps like T3 Code close it a couple of minutes after each reply, though
+    /// the conversation is still open there, so a finished one stays as "Done" for `keepFinished`. Returns
+    /// false when it should be removed instead: it was in a terminal (you exited it), it belongs to no app
+    /// (a scheduled job), or it hadn't finished a turn.
+    private func endSession(at i: Int, now: Date = Date()) -> Bool {
+        let s = sessions[i]
+        guard s.state == .done, s.meta?.tty == nil, s.hostBundleID != nil else { return false }
+        sessions[i].endedAt = now
+        sessions[i].turnStartedAt = nil
+        // Its process ids can be reused by something else; the host app's are still good for jumping to it.
+        sessions[i].meta?.chain?.removeAll { $0.name == "claude" }
+        return true
+    }
+
+    /// Drops sessions whose agent process has exited (crash, kill -9: no SessionEnd), finished ones
+    /// that have been kept long enough, and long-silent sessions we can't check.
     func pruneDead(isAlive: (Int) -> Bool, now: Date = Date(), maxIdle: TimeInterval = 12 * 3600) {
+        for i in sessions.indices where sessions[i].endedAt == nil && !sessions[i].agentPIDs.isEmpty
+            && !sessions[i].agentPIDs.contains(where: isAlive) { _ = endSession(at: i, now: now) }
         let dead = sessions.filter { s in
+            if let ended = s.endedAt { return now.timeIntervalSince(ended) >= Self.keepFinished }
             if !s.agentPIDs.isEmpty { return !s.agentPIDs.contains(where: isAlive) }
             return now.timeIntervalSince(s.lastActivity) > maxIdle
         }

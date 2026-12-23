@@ -149,18 +149,18 @@ struct ExpandedContent: View {
                     .frame(maxWidth: .infinity, minHeight: 56)
             } else if model.twoColumns {
                 HStack(alignment: .top, spacing: 6) {
-                    SessionSection(title: "Agents", model: model, list: model.sessions, compact: true, active: model.activeAgentCount, onJump: onJump)
-                    SessionSection(title: "Terminals", model: model, list: model.terminals, compact: true, onJump: onJump)
+                    SessionSection(title: "Agents", section: .agents, model: model, compact: true, active: model.activeAgentCount, onJump: onJump)
+                    SessionSection(title: "Terminals", section: .terminals, model: model, compact: true, onJump: onJump)
                 }
                 .padding(.horizontal, 8)
             } else {
                 // One column: agents, then terminals (either may be empty).
                 VStack(spacing: 0) {
                     if !model.sessions.isEmpty {
-                        SessionSection(title: "Agents", model: model, list: model.sessions, compact: false, active: model.activeAgentCount, onJump: onJump)
+                        SessionSection(title: "Agents", section: .agents, model: model, compact: false, active: model.activeAgentCount, onJump: onJump)
                     }
                     if !model.terminals.isEmpty {
-                        SessionSection(title: "Terminals", model: model, list: model.terminals, compact: false, onJump: onJump)
+                        SessionSection(title: "Terminals", section: .terminals, model: model, compact: false, onJump: onJump)
                     }
                 }
             }
@@ -170,17 +170,19 @@ struct ExpandedContent: View {
     }
 }
 
-/// A titled group of rows, limited to `rowsPerSection` with a "+N more" line.
+/// A titled group of rows, limited to `rowsPerSection` with a "+N more" line that shows the rest.
 private struct SessionSection: View {
     let title: String
+    let section: CardSection
     let model: IslandModel
-    let list: [Session]
     let compact: Bool
     /// Shown after the total as "· N active" when above zero (agents only).
     var active: Int? = nil
     let onJump: (Session) -> Void
+    @State private var hoveringMore = false
 
     var body: some View {
+        let list = model.list(section), open = model.isOpen(section), shown = model.shownRows(section)
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(0.6)
@@ -193,18 +195,38 @@ private struct SessionSection: View {
             .foregroundStyle(.white.opacity(0.4))
             .padding(.horizontal, compact ? 14 : 24)
             .frame(height: IslandModel.sectionHeaderHeight, alignment: .bottom)
-            ForEach(model.visible(list)) { s in
-                SessionRow(session: s, compact: compact) { onJump(s) }
+            if open && list.count > shown {
+                // More than the display has room for: scroll through them.
+                ScrollView {
+                    VStack(spacing: 0) { rows(list) }
+                }
+                .frame(height: CGFloat(shown) * IslandModel.rowHeight)
+            } else {
+                rows(Array(list.prefix(shown)))
             }
             if model.overflow(list) > 0 {
-                Text("+\(model.overflow(list)) more")
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
+                Button { model.toggleSection(section) } label: {
+                    HStack(spacing: 4) {
+                        Text(open ? "Show fewer" : "+\(model.overflow(list)) more")
+                        Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .semibold))
+                    }
+                    .font(.system(size: 11)).foregroundStyle(.white.opacity(hoveringMore ? 0.8 : 0.4))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, compact ? 14 : 24)
                     .frame(height: IslandModel.overflowRowHeight)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { hoveringMore = $0 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    private func rows(_ list: [Session]) -> some View {
+        ForEach(list) { s in
+            SessionRow(session: s, compact: compact) { onJump(s) }
+        }
     }
 }
 

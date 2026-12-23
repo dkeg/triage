@@ -24,6 +24,72 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertTrue(m.sessions.isEmpty)
     }
 
+    /// Fields the hook helper adds: a `claude` process under T3 Code, optionally in a terminal.
+    private func host(pid: Int, tty: String? = nil, app: Bool = true) -> String {
+        let env = app ? #""__CFBundleIdentifier":"com.t3tools.t3code""# : ""
+        let t = tty.map { #","tty":"\#($0)""# } ?? ""
+        return #","_triage":{"env":{\#(env)},"chain":[{"pid":\#(pid),"name":"claude"}]\#(t)}"#
+    }
+
+    func testFinishedAppSessionStaysDoneForAWhile() {
+        let m = IslandModel()
+        m.apply(event("Stop", host(pid: 9_999_991)))
+        m.apply(event("SessionEnd", host(pid: 9_999_991)))
+        XCTAssertEqual(m.sessions.first?.state, .done)
+        XCTAssertEqual(m.activeAgentCount, 0)
+        let ended = m.sessions[0].endedAt!
+        m.pruneDead(isAlive: { _ in false }, now: ended.addingTimeInterval(29 * 60))
+        XCTAssertEqual(m.sessions.count, 1)
+        m.pruneDead(isAlive: { _ in false }, now: ended.addingTimeInterval(30 * 60))
+        XCTAssertTrue(m.sessions.isEmpty)
+    }
+
+    func testTerminalHostlessAndUnfinishedSessionsStillGoAtOnce() {
+        for (last, extra) in [("Stop", host(pid: 9_999_991, tty: "/dev/ttys001")),
+                              ("Stop", host(pid: 9_999_991, app: false)),
+                              ("UserPromptSubmit", host(pid: 9_999_991))] {
+            let m = IslandModel()
+            m.apply(event(last, extra))
+            m.apply(event("SessionEnd", extra))
+            XCTAssertTrue(m.sessions.isEmpty)
+        }
+    }
+
+    func testFinishedSessionWhoseProcessDiedWithoutSessionEndIsKept() {
+        let m = IslandModel()
+        m.apply(event("Stop", host(pid: 9_999_991)))
+        m.pruneDead(isAlive: { _ in false })
+        XCTAssertNotNil(m.sessions.first?.endedAt)
+    }
+
+    func testResumedSessionReusesItsRow() {
+        let m = IslandModel()
+        m.apply(event("Stop", host(pid: 9_999_991)))
+        m.apply(event("SessionEnd", host(pid: 9_999_991)))
+        // The process scan sees the new process before its first event.
+        m.discover(agents: [(pid: 9_999_992, cwd: "/Users/x/triage", chain: [ProcRef(pid: 9_999_992, name: "claude")], tty: nil)])
+        XCTAssertEqual(m.sessions.count, 2)
+        m.apply(event("UserPromptSubmit", host(pid: 9_999_992)))
+        XCTAssertEqual(m.sessions.count, 1)
+        XCTAssertEqual(m.sessions[0].state, .running)
+        XCTAssertNil(m.sessions[0].endedAt)
+        m.pruneDead(isAlive: { $0 == 9_999_992 }, now: Date().addingTimeInterval(3600))
+        XCTAssertEqual(m.sessions.count, 1)
+    }
+
+    func testCardListsWhatMattersFirst() {
+        let m = IslandModel()
+        m.rowsPerSection = 3
+        let now = Date()
+        func add(_ name: String, _ state: SessionState, _ ago: TimeInterval) {
+            m.sessions.append(Session(name: name, source: .claudeCode, state: state, detail: "", lastActivity: now.addingTimeInterval(-ago)))
+        }
+        add("idle1", .idle, 5); add("idle2", .idle, 5); add("idle3", .idle, 5)
+        add("done old", .done, 90); add("done new", .done, 60); add("working", .running, 30); add("asks", .needsInput, 40)
+        XCTAssertEqual(m.orderedSessions.map(\.name), ["asks", "working", "done new", "done old", "idle1", "idle2", "idle3"])
+        XCTAssertEqual(m.visible(m.orderedSessions).map(\.name), ["asks", "working", "done new"])
+    }
+
     func testUnknownSessionIsAdoptedMidFlight() {
         let m = IslandModel()
         m.apply(event("Stop", session: "late"))

@@ -101,6 +101,10 @@ final class MenuBarPresence {
 
     private func targetFrame() -> CGRect? {
         guard let screen = anchorScreen else { return nil }
+        // How far the card can reach down on this display (above the Dock).
+        let top = (buttonFrame?.minY ?? screen.visibleFrame.maxY) - MenuBarAnchor.gap
+        let limit = top - screen.visibleFrame.minY - MenuBarAnchor.edgeMargin
+        if model.menuBarHeightLimit != limit { model.menuBarHeightLimit = limit }
         return MenuBarAnchor.cardFrame(button: buttonFrame, size: model.menuBarCardSize,
                                        screenFrame: screen.frame, menuBarBottom: screen.visibleFrame.maxY)
     }

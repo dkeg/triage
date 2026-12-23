@@ -43,6 +43,9 @@ enum CardLayout: String, CaseIterable, Identifiable {
     var label: String { self == .sideBySide ? "Side by side" : "Single column" }
 }
 
+/// The two groups of rows in the open card.
+enum CardSection: Hashable { case agents, terminals }
+
 /// Which side of the hardware island the status pill sits on.
 enum PillSide: String, CaseIterable, Identifiable {
     case left, right
@@ -70,7 +73,12 @@ enum PillWidthMode: String, CaseIterable, Identifiable {
 
 @MainActor @Observable
 final class IslandModel {
-    var mode: IslandMode = .collapsed
+    var mode: IslandMode = .collapsed {
+        // Every opening starts short. (Not reset on closing: the card would shrink while it fades out.)
+        didSet { if mode == .expanded, oldValue != .expanded { openSections = [] } }
+    }
+    /// Sections showing all their rows, opened with their "+N more" line.
+    private(set) var openSections: Set<CardSection> = []
     var sessions: [Session] = []
     /// Permission requests waiting on the user, oldest first.
     var pending: [AttentionRequest] = []
@@ -180,16 +188,79 @@ final class IslandModel {
     static let expandedWidthTwoColumns: CGFloat = 680
     static let rowHeight: CGFloat = 52, sectionHeaderHeight: CGFloat = 26, overflowRowHeight: CGFloat = 22
 
+    /// The tallest the menu bar card can be on its display; nil until it has been shown.
+    var menuBarHeightLimit: CGFloat?
+
+    /// Height available to the two sections.
+    private var contentBudget: CGFloat {
+        let panel = IslandGeometry.canvas.height - bandHeight
+        let height = usesMenuBarPlacement ? min(menuBarHeightLimit ?? panel, panel) : panel
+        return height - 44 - 8 - 12 - (attention.map(Self.cardHeight) ?? 0)
+    }
+
     /// Rows actually shown per section: the setting, reduced if the card wouldn't fit its panel
     /// (several sections stacked, or a tall approval card on top).
     var effectiveRows: Int {
-        let budget = IslandGeometry.canvas.height - bandHeight - 44 - 8 - 12 - (attention.map(Self.cardHeight) ?? 0)
+        let budget = contentBudget
         var r = max(rowsPerSection, 1)
         while r > 1 && contentHeight(rows: r) > budget { r -= 1 }
         return r
     }
+    /// The agent sessions in the order the card lists them. Only a few rows fit, so what matters comes first:
+    /// waiting on you, working, just finished, then idle; the most recent first within each.
+    var orderedSessions: [Session] {
+        func rank(_ s: Session) -> Int {
+            switch s.state { case .needsInput: 0; case .running: 1; case .done: 2; case .idle: 3 }
+        }
+        // A working session sorts by when its turn began, so rows don't swap places on every tool call.
+        func time(_ s: Session) -> Date { s.state == .running ? s.turnStartedAt ?? s.lastActivity : s.lastActivity }
+        return sessions.enumerated().sorted { a, b in
+            let (ra, rb) = (rank(a.element), rank(b.element))
+            if ra != rb { return ra < rb }
+            let (ta, tb) = (time(a.element), time(b.element))
+            return ta != tb ? ta > tb : a.offset < b.offset
+        }.map(\.element)
+    }
     func visible(_ list: [Session]) -> [Session] { Array(list.prefix(effectiveRows)) }
     func overflow(_ list: [Session]) -> Int { max(list.count - effectiveRows, 0) }
+
+    func list(_ section: CardSection) -> [Session] { section == .agents ? orderedSessions : terminals }
+    private func count(_ section: CardSection) -> Int { section == .agents ? sessions.count : terminals.count }
+
+    func isOpen(_ section: CardSection) -> Bool { openSections.contains(section) && count(section) > effectiveRows }
+
+    /// The "+N more" / "Show fewer" line.
+    func toggleSection(_ section: CardSection) {
+        if openSections.remove(section) == nil { openSections.insert(section) }
+    }
+
+    /// Rows each section has room for. An open section shows all of its rows, or as many as fit
+    /// (it scrolls through the rest).
+    private var roomyRows: (agents: Int, terminals: Int) {
+        let base = effectiveRows, budget = contentBudget
+        var a = isOpen(.agents) ? sessions.count : min(sessions.count, base)
+        var t = isOpen(.terminals) ? terminals.count : min(terminals.count, base)
+        while (a > base || t > base) && contentHeight(agents: a, terminals: t, base: base) > budget {
+            if a >= t { a -= 1 } else { t -= 1 }
+        }
+        return (a, t)
+    }
+    func shownRows(_ section: CardSection) -> Int { section == .agents ? roomyRows.agents : roomyRows.terminals }
+
+    private func contentHeight(agents a: Int, terminals t: Int, base: Int) -> CGFloat {
+        if sessions.isEmpty && terminals.isEmpty { return 56 }
+        func height(_ count: Int, _ rows: Int) -> CGFloat {
+            count == 0 ? 0 : Self.sectionHeaderHeight + CGFloat(rows) * Self.rowHeight
+                + (count > base ? Self.overflowRowHeight : 0)
+        }
+        let (ha, ht) = (height(sessions.count, a), height(terminals.count, t))
+        return twoColumns ? max(ha, ht) : ha + ht
+    }
+    /// Height of the sessions area as shown.
+    var contentHeight: CGFloat {
+        let rows = roomyRows
+        return contentHeight(agents: rows.agents, terminals: rows.terminals, base: effectiveRows)
+    }
 
     /// Agents on the left, terminals on the right: only when chosen and there is something in both.
     var twoColumns: Bool { cardLayout == .sideBySide && !sessions.isEmpty && !terminals.isEmpty }
@@ -249,7 +320,7 @@ final class IslandModel {
 
     /// The open card beside the island: the content plus the band that lines up with the hardware island.
     var expandedSize: CGSize {
-        let body = 44 + contentHeight(rows: effectiveRows) + 8
+        let body = 44 + contentHeight + 8
         let card: CGFloat = attention.map(Self.cardHeight) ?? 0
         return CGSize(width: twoColumns ? Self.expandedWidthTwoColumns : Self.expandedWidth, height: bandHeight + body + card)
     }

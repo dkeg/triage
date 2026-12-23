@@ -31,7 +31,7 @@ box; any other agent can use it by sending a small hook event ([see below](#usin
 - **See what each session is doing** ("Editing X.swift", "Running: swift build") with a timer.
 - **See running terminals too**: tabs with something in the foreground (a build, a dev server, `ssh`)
   are listed next to your agent sessions, with the command and how long it's been running. The open
-  card shows agents and terminals side by side, a few rows each.
+  card shows agents and terminals side by side, a few rows each; click "+N more" for the rest.
 - **Jump to a session** in the app that hosts it: Subspace, Ghostty, Kaku, iTerm2, Terminal.app
   and others.
 - Works with agents running in terminals, in Subspace, in Cursor, and in the Claude Code desktop app.
@@ -120,7 +120,7 @@ echo '{"hook_event_name":"SessionStart","session_id":"abc","cwd":"/path/to/proje
 | `PostToolUse`, `PostToolUseFailure` | The tool finished. This also clears a request that was answered somewhere else. |
 | `Notification` | `notification_type` of `elicitation_dialog` or `agent_needs_input` means it's waiting on you; `idle_prompt` means it's done. |
 | `Stop` | The turn finished; `last_assistant_message` is shown. |
-| `SessionEnd` | Removes the session. |
+| `SessionEnd` | Removes the session. If it had finished a turn and runs in an app rather than a terminal, it stays as "Done" for 30 minutes. |
 | `PermissionRequest` | Shows an approval card and **waits** for your answer (see below). |
 
 Always send `hook_event_name` and `session_id`; without a `session_id` nothing is tracked. Useful

@@ -111,7 +111,7 @@ without a window server, and let `triage-hook` stay small (it links only `Triage
 | `PostToolUse` / `...Failure` | Tool finished; also clears a request that was answered elsewhere |
 | `Notification` | `elicitation_dialog` or `agent_needs_input` means waiting on you; `idle_prompt` means done |
 | `Stop` | Turn finished; keep the last assistant message |
-| `SessionEnd` | Remove the session |
+| `SessionEnd` | Remove the session; a finished one hosted by an app (no terminal) stays as `done` for 30 minutes, because apps like T3 Code close the process soon after each reply |
 | `PermissionRequest` | Create a pending request and hold the connection |
 
 Sessions are also discovered from the process table so an agent that started before triage launched still

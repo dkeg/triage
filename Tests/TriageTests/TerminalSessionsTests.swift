@@ -169,6 +169,40 @@ final class SectionLayoutTests: XCTestCase {
         XCTAssertEqual(roomy.effectiveRows, 4)                          // plenty of room: setting honoured
     }
 
+    func testTheMoreLineShowsTheRestAndFoldsBack() {
+        let m = model(agents: 7, terminals: 5)
+        m.rowsPerSection = 3
+        let short = m.size.height
+        XCTAssertEqual(m.shownRows(.agents), 3)
+        m.toggleSection(.agents)
+        XCTAssertTrue(m.isOpen(.agents))
+        XCTAssertEqual(m.shownRows(.agents), 7)
+        XCTAssertEqual(m.shownRows(.terminals), 3)                          // the other section is untouched
+        XCTAssertEqual(m.size.height - short, 4 * IslandModel.rowHeight, accuracy: 0.5)
+        m.toggleSection(.agents)
+        XCTAssertEqual(m.size.height, short)
+        // Reopening the card starts short again.
+        m.toggleSection(.agents)
+        m.mode = .collapsed
+        m.mode = .expanded
+        XCTAssertFalse(m.isOpen(.agents))
+    }
+
+    func testOpenSectionsStayWithinThePanelAndTheDisplay() {
+        for layout in CardLayout.allCases {
+            let m = model(agents: 30, terminals: 25)
+            m.cardLayout = layout
+            m.rowsPerSection = 3
+            m.toggleSection(.agents); m.toggleSection(.terminals)
+            XCTAssertGreaterThan(m.shownRows(.agents), 3)
+            XCTAssertLessThan(m.shownRows(.agents), 30)                     // the rest scrolls
+            XCTAssertLessThanOrEqual(m.size.height, IslandGeometry.canvas.height, "\(layout)")
+            m.placement = .menuBar
+            m.menuBarHeightLimit = 600
+            XCTAssertLessThanOrEqual(m.menuBarCardSize.height, 600, "\(layout)")
+        }
+    }
+
     func testActiveAgentsCountWorkingAndWaitingButNotIdleOrDone() {
         let m = IslandModel()
         m.sessions = [Session(name: "a", source: .claudeCode, state: .running, detail: ""),
