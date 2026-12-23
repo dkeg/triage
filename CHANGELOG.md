@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0
+
+- **Notifications** when an agent has a question, leaves a permission request unanswered, finishes a turn of
+  30 seconds or more, or stops with an error. Clicking one takes you there. Settings > Alerts turns each kind
+  and the sound off; triage stays quiet when the agent's app is in front.
+- **Rows no longer get stuck on "Working"** when you interrupt an agent or it hits an API error: they show
+  "Stopped" or "Error". triage adds two hook events for this (`StopFailure`, and `Interrupt` with Claude Code
+  2.1.335 or later) and otherwise reads the end of the session's transcript. A session waiting for its
+  background agents stays "Working" and says so.
+- **Questions show their text and options**, with a button that takes you to the app to answer. They used to
+  appear as a permission request whose Approve couldn't answer them. The same goes for plans to review.
+- **Keyboard**: ⌃⌥⌘T opens the card from any app (change it in Settings > Behavior). Arrows select, return
+  opens the session, space shows its details, delete hides it, ⌘return approves, ⌘delete denies, esc closes.
+- **Rows open in place**: the arrow on a row shows the agent's whole last message (or what it is doing), your
+  last prompt, and the folder and branch. Clicking the row itself still takes you to the session.
+- **Hide rows**: finished and idle agents have an x, and "Clear" hides them all. They come back when active.
+- **Agents in the same folder are told apart** by branch, or by the first thing you asked.
+
 ## 0.3.4
 
 - **Finished sessions stay in the card as "Done" for 30 minutes** when their app closes the agent process
