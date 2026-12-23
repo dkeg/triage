@@ -28,10 +28,17 @@ box; any other agent can use it by sending a small hook event ([see below](#usin
   red flashing count when a request is pending.
 - **Approve or deny** from an expanded card that shows the full command, the tool's
   description, a before/after preview for edits, and the project and branch.
-- **See what each session is doing** ("Editing X.swift", "Running: swift build") with a timer.
+- **See an agent's questions**, with their options, and go to its app to answer them.
+- **See what each session is doing** ("Editing X.swift", "Running: swift build") with a timer, and how its
+  last turn ended: done, stopped by you, or an error. The ones that matter come first.
 - **See running terminals too**: tabs with something in the foreground (a build, a dev server, `ssh`)
   are listed next to your agent sessions, with the command and how long it's been running. The open
   card shows agents and terminals side by side, a few rows each; click "+N more" for the rest.
+- **Open a row in place** with its arrow: the agent's whole last message, your last prompt, the folder and
+  branch. Hide finished and idle agents with the x, or all of them with **Clear**.
+- **Get notified** when an agent has a question, leaves a request unanswered, finishes a longer turn, or stops
+  with an error.
+- **Use it from the keyboard**: ⌃⌥⌘T opens the card in any app; approve, deny or jump without the mouse.
 - **Jump to a session** in the app that hosts it: Subspace, Ghostty, Kaku, iTerm2, Terminal.app
   and others.
 - Works with agents running in terminals, in Subspace, in Cursor, and in the Claude Code desktop app.
@@ -89,6 +96,19 @@ triage-hook uninstall    # remove them
 triage-hook status
 ```
 
+### Keyboard
+
+⌃⌥⌘T opens the card from any app and closes it again. Change it or turn it off in Settings > Behavior.
+
+| Key | In the card |
+|---|---|
+| ↑ ↓ ← → | Select a row |
+| ↩ | Go to the session |
+| Space | Show or hide the row's details |
+| ⌫ | Hide a finished or idle agent until it's active again |
+| ⌘↩ / ⌘⌫ | Approve / deny the request (for a question, ⌘↩ goes to its app) |
+| esc | Close |
+
 ### Where approvals go
 
 | Session runs in | Behavior |
@@ -98,6 +118,10 @@ triage-hook status
 
 An empty answer to a permission hook is treated as a denial by some hosts, so triage only steps
 aside for hosts known to show their own prompt.
+
+Questions work differently, because approving one doesn't answer it. In a terminal they go straight to the
+agent's own prompt, and triage shows the agent as waiting on you. Elsewhere the card shows the question with a
+button that takes you to the app.
 
 Tested so far: Kaku, Subspace, Cursor and the Claude Code desktop app. The other terminals use the same
 rule as Kaku but haven't been tried; please open an issue if one misbehaves.
@@ -120,12 +144,19 @@ echo '{"hook_event_name":"SessionStart","session_id":"abc","cwd":"/path/to/proje
 | `PostToolUse`, `PostToolUseFailure` | The tool finished. This also clears a request that was answered somewhere else. |
 | `Notification` | `notification_type` of `elicitation_dialog` or `agent_needs_input` means it's waiting on you; `idle_prompt` means it's done. |
 | `Stop` | The turn finished; `last_assistant_message` is shown. |
+| `StopFailure` | The turn ended with an error; shown as "Error". |
+| `Interrupt` | You stopped the turn; shown as "Stopped". |
 | `SessionEnd` | Removes the session. If it had finished a turn and runs in an app rather than a terminal, it stays as "Done" for 30 minutes. |
-| `PermissionRequest` | Shows an approval card and **waits** for your answer (see below). |
+| `PermissionRequest` | Shows an approval card and **waits** for your answer (see below). For `AskUserQuestion` and `ExitPlanMode` it shows the question or plan, which is answered in the agent's own app. |
 
 Always send `hook_event_name` and `session_id`; without a `session_id` nothing is tracked. Useful
 extras: `cwd` (names the session and shows the git branch), `tool_name`, and `tool_input` with any of
-`command`, `file_path`, `path`, `url`, `pattern` or `description`.
+`command`, `file_path`, `path`, `url`, `pattern` or `description`. Send `agent_id` on events from a subagent,
+so they don't count as the session's own turn, and `background_tasks` with `Stop` if subagents are still
+running (the session then stays "Working").
+
+`Interrupt` needs Claude Code 2.1.335 or later. With an older one triage leaves that hook out and reads the end
+of the session's transcript instead, which takes a little longer to notice.
 
 **Permission requests block.** The helper prints the answer on stdout and always exits 0:
 
@@ -156,20 +187,27 @@ Limits for now:
 
 | Permission | Why | Needed? |
 |---|---|---|
+| Notifications | Tell you when an agent needs you or finishes | Only for alerts |
 | Automation (Terminal.app, iTerm2) | Select the right tab when you jump to a session | Only for those two apps |
 | Screen Recording | **Auto** pill width measures a thin strip at the top of the screen to see how wide the system island is. Nothing is stored or sent. | Only if you choose Auto |
 
 If triage doesn't appear in System Settings → Privacy & Security → Screen Recording after you choose
-Auto, click **+** under that list and add `Triage.app` (Settings → Appearance has a **Show triage in
+Auto, click **+** under that list and add `Triage.app` (Settings → Pill has a **Show triage in
 Finder** button), then relaunch triage.
 
 ## Settings
 
-Open from the menu-bar icon: which terminals to list (running only, or idle ones too), whether to
-show command arguments (secret-looking values like tokens and URL credentials are masked, but that's
-a heuristic, so turn arguments off if you share your screen), rows per section, hover and open behavior, where triage sits (beside the island, or in the menu bar; Automatic picks by the main display), which side of the island the pill sits on,
-how often it cycles, vertical position, collapsed width (Compact, Wide or Auto), how long an
-auto-opened card stays, and start at login.
+Open them with the gear in the card, or by right-clicking the menu bar pill.
+
+- **General**: start at login, and the Claude Code hooks.
+- **Behavior**: opening on hover, opening by itself when a session needs you and how long it stays, when a
+  terminal request is handed back, and the keyboard shortcut.
+- **Alerts**: which notifications you get, the sound, and staying quiet when the agent's app is in front.
+- **Pill**: beside the island or in the menu bar (Automatic picks by the main display), and for the island: which
+  side, the width (Compact, Wide or Auto) and the vertical position.
+- **Sessions**: which terminals to list (running only, or idle ones too), side by side or a single column, rows
+  per section, and whether to show command arguments. Values that look secret, like tokens and URL credentials,
+  are masked, but that's a heuristic, so turn arguments off if you share your screen.
 
 ## Build from source
 

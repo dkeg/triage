@@ -13,6 +13,12 @@ enum HostApp {
         return meta?.env?["__CFBundleIdentifier"]
     }
 
+    /// The app's name as Finder shows it.
+    static func name(for bundleID: String?) -> String? {
+        guard let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
+
     @MainActor private static var cache: [String: NSImage] = [:]
 
     @MainActor static func icon(for bundleID: String?) -> NSImage? {

@@ -19,12 +19,17 @@ struct SettingsView: View {
     @AppStorage(Pref.rowsPerSection) private var rowsPerSection = 4
     @AppStorage(Pref.cardLayout) private var cardLayout = CardLayout.sideBySide.rawValue
     @AppStorage(Pref.avoidMenuIcons) private var avoidMenuIcons = true
+    @AppStorage(Pref.alertNeedsYou) private var alertNeedsYou = true
+    @AppStorage(Pref.alertFinished) private var alertFinished = true
+    @AppStorage(Pref.alertSound) private var alertSound = true
+    @AppStorage(Pref.alertSkipFront) private var alertSkipFront = true
+    @State private var notifications = AlertCenter.Access.unknown
     @State private var screenAccess = SystemIslandProbe.hasPermission
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var hooksInstalled = HookInstaller.isInstalled()
     @State private var hookError: String?
 
-    private enum Tab: String { case general, behavior, pill, sessions }
+    private enum Tab: String { case general, behavior, alerts, pill, sessions }
     /// `--settings-tab=pill` (dev flag) opens a specific tab.
     @State private var tab: Tab = CommandLine.arguments.compactMap { a -> Tab? in
         a.hasPrefix("--settings-tab=") ? Tab(rawValue: String(a.dropFirst("--settings-tab=".count))) : nil
@@ -36,6 +41,8 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "gearshape") }.tag(Tab.general)
             behaviorTab
                 .tabItem { Label("Behavior", systemImage: "cursorarrow.click.2") }.tag(Tab.behavior)
+            alertsTab
+                .tabItem { Label("Alerts", systemImage: "bell") }.tag(Tab.alerts)
             pillTab
                 .tabItem { Label("Pill", systemImage: "capsule") }.tag(Tab.pill)
             sessionsTab
@@ -93,8 +100,45 @@ struct SettingsView: View {
                     Text("\(Int(autoCollapse))s").monospacedDigit().frame(width: 48)
                 }.disabled(!autoOpen)
             }
+            Section("Keyboard") {
+                LabeledContent("Open the card") { ShortcutField() }
+                Text("Works in any app. In the card: ↑ ↓ ← → select, ↩ opens the session, space shows its details, ⌫ hides a finished or idle one, ⌘↩ approves, ⌘⌫ denies, esc closes.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
+    }
+
+    private var alertsTab: some View {
+        Form {
+            Section("Notify me when an agent") {
+                Toggle("Needs me", isOn: $alertNeedsYou)
+                Text("A question, or a permission request you haven't answered by the time the card closes.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Finishes or stops with an error", isOn: $alertFinished)
+                Text("Finishing is announced only for turns of 30 seconds or more.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Play a sound", isOn: $alertSound)
+                Toggle("Stay quiet when the agent's app is in front", isOn: $alertSkipFront)
+                if notifications == .denied {
+                    HStack {
+                        Text("Notifications are turned off for triage").foregroundStyle(.orange)
+                        Spacer()
+                        Button("Open System Settings…") {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(TriagePaths.bundleID)")!)
+                        }
+                    }
+                }
+            }.disabled(!alertNeedsYou && !alertFinished)
+        }
+        .formStyle(.grouped)
+        .task { notifications = await AlertCenter.access() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { notifications = await AlertCenter.access() }
+        }
+        .onChange(of: alertNeedsYou || alertFinished) { _, on in if on { AlertCenter.requestAccess() } }
     }
 
     private var pillTab: some View {

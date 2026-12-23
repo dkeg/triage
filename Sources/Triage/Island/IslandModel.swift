@@ -75,13 +75,29 @@ enum PillWidthMode: String, CaseIterable, Identifiable {
 final class IslandModel {
     var mode: IslandMode = .collapsed {
         // Every opening starts short. (Not reset on closing: the card would shrink while it fades out.)
-        didSet { if mode == .expanded, oldValue != .expanded { openSections = [] } }
+        didSet {
+            if mode == .expanded, oldValue != .expanded { openSections = []; openRow = nil }
+            if mode == .collapsed { keyboardActive = false; selection = nil }
+        }
     }
+    /// The card was opened with the shortcut and takes key presses.
+    var keyboardActive = false
+    /// The row the arrow keys are on.
+    private(set) var selection: UUID?
+    /// The row whose details are shown, opened with its arrow. One at a time, so the card stays small.
+    private(set) var openRow: UUID?
+    func toggleRow(_ id: UUID) { openRow = openRow == id ? nil : id }
     /// Sections showing all their rows, opened with their "+N more" line.
     private(set) var openSections: Set<CardSection> = []
     var sessions: [Session] = []
+    /// Rows you hid; they come back when the session is active again (see `dismiss`).
+    var dismissed: [Session] = []
     /// Permission requests waiting on the user, oldest first.
-    var pending: [AttentionRequest] = []
+    var pending: [AttentionRequest] = [] {
+        didSet { if pending.first?.id != oldValue.first?.id { attentionSince = Date() } }
+    }
+    /// When the request on top came up. A key press meant for the one before it must not answer it.
+    private(set) var attentionSince = Date.distantPast
     var attention: AttentionRequest? { pending.first }
     var geometry: IslandGeometry = .init(cutout: .zero, screenFrame: .zero, isPhysical: false)
 
@@ -238,28 +254,86 @@ final class IslandModel {
     /// (it scrolls through the rest).
     private var roomyRows: (agents: Int, terminals: Int) {
         let base = effectiveRows, budget = contentBudget
+        let extra = (agents: detailsHeight(.agents), terminals: detailsHeight(.terminals))
         var a = isOpen(.agents) ? sessions.count : min(sessions.count, base)
         var t = isOpen(.terminals) ? terminals.count : min(terminals.count, base)
-        while (a > base || t > base) && contentHeight(agents: a, terminals: t, base: base) > budget {
+        while (a > base || t > base) && contentHeight(agents: a, terminals: t, base: base, extra: extra) > budget {
             if a >= t { a -= 1 } else { t -= 1 }
         }
         return (a, t)
     }
     func shownRows(_ section: CardSection) -> Int { section == .agents ? roomyRows.agents : roomyRows.terminals }
 
-    private func contentHeight(agents a: Int, terminals t: Int, base: Int) -> CGFloat {
+    /// The rows the arrow keys can reach: the ones shown, or all of an open section (it scrolls along).
+    func reachable(_ section: CardSection) -> [Session] {
+        isOpen(section) ? list(section) : visible(list(section))
+    }
+
+    /// The selected row, if it is still there.
+    var selectedSession: Session? { selection.flatMap { id in (sessions + terminals).first { $0.id == id } } }
+
+    func moveSelection(_ key: CardKey) {
+        let columns = [reachable(.agents), reachable(.terminals)]
+        guard let at = columns.firstIndex(where: { $0.contains { $0.id == selection } }),
+              let row = columns[at].firstIndex(where: { $0.id == selection }) else {
+            selection = columns.first { !$0.isEmpty }?.first?.id
+            return
+        }
+        switch key {
+        case .up, .down:
+            // Side by side, up and down stay in the column; stacked, they run through both.
+            let rows = twoColumns ? columns[at] : columns[0] + columns[1]
+            let index = (twoColumns ? row : row + (at == 1 ? columns[0].count : 0)) + (key == .up ? -1 : 1)
+            if rows.indices.contains(index) { selection = rows[index].id }
+        case .left, .right:
+            let other = columns[key == .left ? 0 : 1]
+            if twoColumns, !other.isEmpty { selection = other[min(row, other.count - 1)].id }
+        default: break
+        }
+    }
+
+    /// Hides the selected row and moves to the one that takes its place.
+    func dismissSelection() {
+        guard let s = selectedSession, s.canDismiss else { return }
+        let rows = reachable(.agents), i = rows.firstIndex { $0.id == s.id } ?? 0
+        let next = i + 1 < rows.count ? rows[i + 1] : i > 0 ? rows[i - 1] : nil
+        dismiss(s.id)
+        selection = next?.id
+    }
+
+    private func contentHeight(agents a: Int, terminals t: Int, base: Int,
+                               extra: (agents: CGFloat, terminals: CGFloat)) -> CGFloat {
         if sessions.isEmpty && terminals.isEmpty { return 56 }
         func height(_ count: Int, _ rows: Int) -> CGFloat {
             count == 0 ? 0 : Self.sectionHeaderHeight + CGFloat(rows) * Self.rowHeight
                 + (count > base ? Self.overflowRowHeight : 0)
         }
-        let (ha, ht) = (height(sessions.count, a), height(terminals.count, t))
+        let (ha, ht) = (height(sessions.count, a) + extra.agents, height(terminals.count, t) + extra.terminals)
         return twoColumns ? max(ha, ht) : ha + ht
     }
     /// Height of the sessions area as shown.
     var contentHeight: CGFloat {
         let rows = roomyRows
-        return contentHeight(agents: rows.agents, terminals: rows.terminals, base: effectiveRows)
+        let wanted = contentHeight(agents: rows.agents, terminals: rows.terminals, base: effectiveRows,
+                                   extra: (detailsHeight(.agents), detailsHeight(.terminals)))
+        return min(wanted, max(contentBudget, contentHeight(rows: effectiveRows)))
+    }
+
+    /// Height the opened row adds to its section; 0 when it isn't in it.
+    func detailsHeight(_ section: CardSection) -> CGFloat {
+        guard let openRow, let s = reachable(section).first(where: { $0.id == openRow }) else { return 0 }
+        return RowDetails(s).height(width: RowDetails.width(compact: twoColumns))
+    }
+
+    /// Height of a section's rows as shown. When it is less than they need, they scroll.
+    func rowsHeight(_ section: CardSection) -> CGFloat {
+        let wanted = CGFloat(shownRows(section)) * Self.rowHeight + detailsHeight(section)
+        // Whatever the card had to give up comes off the section with the opened row.
+        guard detailsHeight(section) > 0 else { return wanted }
+        let rows = roomyRows
+        let full = contentHeight(agents: rows.agents, terminals: rows.terminals, base: effectiveRows,
+                                 extra: (detailsHeight(.agents), detailsHeight(.terminals)))
+        return wanted - max(full - contentHeight, 0)
     }
 
     /// Agents on the left, terminals on the right: only when chosen and there is something in both.

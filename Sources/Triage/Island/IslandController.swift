@@ -44,6 +44,8 @@ final class IslandController {
     private(set) var isVisible = true
     private var server: HookServer?
     private let focuser = SessionFocuser()
+    private let alerts = AlertCenter()
+    private(set) lazy var hotKey = HotKey { [weak self] in self?.toggleFromKeyboard() }
     private(set) lazy var terminalMonitor = TerminalMonitor(model: model)
     private(set) lazy var probe = SystemIslandProbe(model: model)
     private var pillWidthMode: PillWidthMode {
@@ -106,11 +108,14 @@ final class IslandController {
         } else {
             startServer()
             discoverSessions()
+            alerts.onOpen = { [weak self] id, kind in self?.openAlert(id, kind) }
+            alerts.start()
             terminalMonitor.start()
             Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.discoverSessions()
                     self?.model.pruneDead(isAlive: { kill(pid_t($0), 0) == 0 || errno == EPERM })
+                    self?.checkSilentTurns()
                 }
             }
             applyPillWidthMode()
@@ -129,6 +134,9 @@ final class IslandController {
                 self.set(.collapsed)
             }
         }) { monitors.append(c) }
+        if let k = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
+            MainActor.assumeIsolated { self?.cardKeyDown(e) == true } ? nil : e
+        }) { monitors.append(k) }
         if let g = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: handler) { monitors.append(g) }
         if let l = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { e in handler(e); return e }) {
             monitors.append(l)
@@ -143,6 +151,7 @@ final class IslandController {
         if model.rowsPerSection != rows { model.rowsPerSection = rows }
         let layout = CardLayout(rawValue: defaults.string(forKey: Pref.cardLayout) ?? "") ?? .sideBySide
         if model.cardLayout != layout { model.cardLayout = layout }
+        hotKey.set(Shortcut.load(defaults.string(forKey: Pref.shortcut)))
         terminalMonitor.scan()
         let nudge = CGFloat(defaults.object(forKey: Pref.pillNudge) as? Double ?? 0)
         if model.pillNudge != nudge { model.pillNudge = nudge }
@@ -198,6 +207,15 @@ final class IslandController {
         guard let event = HookEvent.decode(data) else { conn.reply(Data()); return }
         if event.eventName == "PermissionRequest" {
             let hostID = focuser.hostApp(for: event.triage)?.bundleIdentifier
+            if event.asksUser, ApprovalGate.canHandBack(hostBundleID: hostID) {
+                // Only the terminal's own prompt can answer a question, and it waits for this reply.
+                TriageLog.write("question handed to the terminal session=\(event.sessionID ?? "?")")
+                conn.reply(Data())
+                if let s = model.markQuestion(event) {
+                    alerts.post(.init(kind: .needsYou, sessionID: s.id, title: "\(model.displayName(s)) has a question", body: s.detail), host: hostID)
+                }
+                return
+            }
             let frontID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
             if ApprovalGate.shouldBypass(enabled: holdWhenFocused, hostBundleID: hostID, frontmostBundleID: frontID) {
                 // The app that sent this is in front: let its own prompt handle it.
@@ -228,6 +246,7 @@ final class IslandController {
                 }
             }
             attentionArrived()
+            alertIfUnanswered(id)
             if handBack {
                 // Safety net for terminals: never leave an agent waiting on an answer nobody sees.
                 let timeout = approvalTimeout
@@ -242,13 +261,87 @@ final class IslandController {
         } else {
             TriageLog.write("\(event.eventName) session=\(event.sessionID ?? "?")")
             let before = model.pending.count
+            func session() -> Session? { model.sessions.first { $0.externalID == event.sessionID } }
+            let was = session()
             model.apply(event)
             conn.reply(Data())
+            let now = session()
+            if let gone = was, now?.state != gone.state { alerts.withdraw(gone.id) }
+            if let now, let alert = AlertPolicy.alert(for: event, before: was, after: now, name: model.displayName(now)) {
+                alerts.post(alert, host: focuser.hostApp(for: now.meta)?.bundleIdentifier ?? now.hostBundleID)
+            }
             if model.pending.count < before {
                 TriageLog.write("request cleared: answered elsewhere (\(event.eventName)) session=\(event.sessionID ?? "?")")
                 if model.pending.isEmpty, openedByAttention { scheduleCollapse(after: 0.6) }
             }
         }
+    }
+
+    /// A request opens the card by itself, so the notification is for when that wasn't seen: it comes when
+    /// the card has closed again without an answer (at once if it doesn't open by itself).
+    private func alertIfUnanswered(_ id: UUID) {
+        let wait = autoOpen ? autoCollapse : 0
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard let self, let r = self.model.pending.first(where: { $0.id == id }), self.model.mode != .expanded || wait == 0 || !self.pointerEngaged
+            else { return }
+            self.alerts.post(.init(kind: .needsYou, sessionID: r.sessionID, title: r.detail,
+                                   body: r.isQuestion ? r.command : r.note ?? r.command), host: r.hostBundleID)
+        }
+    }
+
+    /// A notification was clicked: a request is answered in the card, anything else in its app.
+    private func openAlert(_ id: UUID, _ kind: SessionAlert.Kind) {
+        if model.pending.contains(where: { $0.sessionID == id && !$0.isQuestion }) { openFromClick(); return }
+        if let s = model.sessions.first(where: { $0.id == id }) { jump(to: s) }
+    }
+
+    /// Notices turns that ended without an event, from the end of their transcripts.
+    private func checkSilentTurns() {
+        model.stopWaitingForSilentAgents()
+        let silent = model.silentTurns()
+        guard !silent.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            for s in silent {
+                guard let path = s.transcriptPath, let ending = TranscriptTail.ending(path: path, since: s.turnStartedAt) else { continue }
+                await MainActor.run {
+                    TriageLog.write("turn over (\(ending)), from the transcript session=\(s.externalID ?? "?")")
+                    IslandController.shared.model.turnEnded(s, ending)
+                }
+            }
+        }
+    }
+
+    // MARK: Keyboard
+
+    /// The shortcut: opens the card with the keyboard in it, or closes it.
+    func toggleFromKeyboard() {
+        guard isVisible else { return }
+        if model.mode == .expanded, model.keyboardActive { openedByAttention = false; set(.collapsed); return }
+        TriageLog.write("island opened: shortcut (waiting=\(model.waitingCount), pending=\(model.pending.count))")
+        collapseTask?.cancel()
+        openedByAttention = false
+        set(.expanded)
+        model.keyboardActive = true
+        if model.usesMenuBarPlacement { presence?.takeKeyboard() } else { panel?.makeKey() }
+    }
+
+    private func cardKeyDown(_ e: NSEvent) -> Bool {
+        guard model.mode == .expanded, model.keyboardActive,
+              let w = e.window, w === panel || w === presence?.cardPanel,
+              let key = CardKey.from(keyCode: e.keyCode, modifiers: e.modifierFlags) else { return false }
+        switch key {
+        case .up, .down, .left, .right: model.moveSelection(key)
+        case .open: if let s = model.selectedSession { jump(to: s, now: true) }
+        case .details: if let s = model.selectedSession { model.toggleRow(s.id) }
+        case .dismiss: model.dismissSelection()
+        case .close: openedByAttention = false; set(.collapsed)
+        case .approve, .deny:
+            guard let a = model.attention, !e.isARepeat, Date().timeIntervalSince(model.attentionSince) > 0.6 else { break }
+            if !a.isQuestion { resolve(approve: key == .approve) }
+            else if key == .approve, let s = model.sessions.first(where: { $0.id == a.sessionID }) { jump(to: s, now: true) }
+        }
+        return true
     }
 
     /// Finds running Claude Code processes so they show up before their first hook event.
@@ -283,6 +376,11 @@ final class IslandController {
         guard model.mode != mode else { return }
         pointerEngaged = false
         model.mode = mode
+        // Beside the island the panel stays on screen, so hand the keyboard back.
+        if mode == .collapsed, !model.usesMenuBarPlacement, let panel, panel.isKeyWindow {
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
     }
 
     /// Called after the user approves/denies from the island.
@@ -294,10 +392,12 @@ final class IslandController {
     }
 
     /// Brings the session's terminal forward and tucks the island away.
-    func jump(to session: Session) {
-        focuser.focus(session)
+    func jump(to session: Session, now: Bool = false) {
+        alerts.withdraw(session.id)
         openedByAttention = false
-        scheduleCollapse(after: 0.15)
+        // From the keyboard: close first, so the keyboard goes to the session's app.
+        if now { collapseTask?.cancel(); set(.collapsed) } else { scheduleCollapse(after: 0.15) }
+        focuser.focus(session)
     }
 
     /// Clicking a wing opens the island right away.
@@ -340,6 +440,7 @@ final class IslandController {
         collapseTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self else { return }
+            if self.model.keyboardActive { return }         // in use: esc, the shortcut or a click elsewhere closes it
             // Don't fold away under the pointer; otherwise collapse. A pending request keeps
             // flashing red in the pill, so it can't be missed.
             if self.model.mode == .expanded, self.pointerEngaged,

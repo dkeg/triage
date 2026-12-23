@@ -111,6 +111,13 @@ final class MenuBarPresence {
 
     // MARK: Card
 
+    /// Gives the open card the keyboard. The app in front stays in front: the panel doesn't activate triage.
+    func takeKeyboard() {
+        refresh()
+        panel?.makeKey()
+    }
+    var cardPanel: NSPanel? { panel }
+
     private func ensurePanel() -> IslandPanel {
         if let panel { return panel }
         let p = IslandPanel()

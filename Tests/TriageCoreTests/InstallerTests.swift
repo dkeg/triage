@@ -67,4 +67,21 @@ final class InstallerTests: XCTestCase {
         try HookInstaller.install(settings: settings, helper: helper)
         XCTAssertTrue(HookInstaller.isInstalled(settings: settings))
     }
+
+    func testNewerEventsDependOnTheClaudeCodeVersion() throws {
+        func events() throws -> Set<String> { Set((try json()["hooks"] as! [String: Any]).keys) }
+        try HookInstaller.install(settings: settings, helper: helper, claude: nil)
+        XCTAssertTrue(try events().isDisjoint(with: ["Interrupt", "StopFailure"]))
+        XCTAssertTrue(HookInstaller.isInstalled(settings: settings))                 // an older connection still counts
+        XCTAssertFalse(HookInstaller.needsUpdate(settings: settings, claude: nil))
+        XCTAssertTrue(HookInstaller.needsUpdate(settings: settings, claude: [2, 1, 334]))
+        try HookInstaller.install(settings: settings, helper: helper, claude: [2, 1, 334])
+        XCTAssertTrue(try events().contains("StopFailure"))
+        XCTAssertFalse(try events().contains("Interrupt"))
+        try HookInstaller.install(settings: settings, helper: helper, claude: [2, 2, 0])
+        XCTAssertTrue(try events().contains("Interrupt"))
+        XCTAssertFalse(HookInstaller.needsUpdate(settings: settings, claude: [2, 2, 0]))
+        try HookInstaller.uninstall(settings: settings)
+        XCTAssertNil(try json()["hooks"])
+    }
 }

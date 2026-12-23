@@ -78,7 +78,7 @@ final class TerminalMonitor {
         for app in NSWorkspace.shared.runningApplications {
             if let id = app.bundleIdentifier, ApprovalGate.nativePromptHosts.contains(id) { hosts[app.processIdentifier] = id }
         }
-        let agents = model.sessions
+        let agents = model.sessions + model.dismissed
         let options = TerminalSessions.Options(
             showIdle: defaults.bool(forKey: Pref.showIdleTerminals),
             fullArguments: defaults.object(forKey: Pref.showCommandArguments) as? Bool ?? true)

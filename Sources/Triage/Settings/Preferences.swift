@@ -25,5 +25,12 @@ enum Pref {
     static let rowsPerSection = "rowsPerSection"
     static let cardLayout = "cardLayout"
     static let avoidMenuIcons = "avoidMenuIcons"
+    static let alertNeedsYou = "alertNeedsYou"
+    static let alertFinished = "alertFinished"
+    static let alertSound = "alertSound"
+    static let alertSkipFront = "alertSkipFront"
+    static let shortcut = "shortcut"
+    /// The app version that last looked for hook events added since the user connected.
+    static let hooksCheckedVersion = "hooksCheckedVersion"
     static let approvalTimeout = "approvalTimeout"
 }

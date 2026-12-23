@@ -108,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             offerHookSetup()
             offerHookReconnect()
+            HookSetup.updateIfNeeded(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
             offerLaunchAtLogin()
             // Dev hook: just open the card.
             if CommandLine.arguments.contains("--demo-open") {

@@ -125,6 +125,12 @@ struct ExpandedContent: View {
         VStack(spacing: 0) {
             HStack {
                 Text("Sessions").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                if model.keyboardActive {
+                    Text(model.attention.map { $0.isQuestion ? "⌘↩ go and answer · esc close" : "⌘↩ approve · ⌘⌫ deny · esc close" }
+                         ?? "↑↓ select · ↩ open · space details · ⌫ hide · esc close")
+                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                        .padding(.leading, 6)
+                }
                 Spacer()
                 Button { SettingsWindow.show() } label: {
                     Image(systemName: "gearshape").foregroundStyle(.white.opacity(0.6))
@@ -137,7 +143,8 @@ struct ExpandedContent: View {
             if let a = model.attention {
                 AttentionCard(request: a, more: model.pending.count - 1,
                               approve: { onResolve(true) },
-                              deny: { onResolve(false) }, skip: onSkip, always: onAlways)
+                              deny: { onResolve(false) }, skip: onSkip, always: onAlways,
+                              answer: { if let s = model.sessions.first(where: { $0.id == a.sessionID }) { onJump(s) } })
                     .padding(.horizontal, 14)
                     .padding(.bottom, 8)
             }
@@ -180,9 +187,10 @@ private struct SessionSection: View {
     var active: Int? = nil
     let onJump: (Session) -> Void
     @State private var hoveringMore = false
+    @State private var hoveringClear = false
 
     var body: some View {
-        let list = model.list(section), open = model.isOpen(section), shown = model.shownRows(section)
+        let list = model.list(section), open = model.isOpen(section)
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(0.6)
@@ -191,18 +199,32 @@ private struct SessionSection: View {
                     Text("· \(active) active").font(.system(size: 10, weight: .medium).monospacedDigit())
                 }
                 Spacer()
+                if section == .agents, list.contains(where: \.canDismiss) {
+                    Button { model.dismissAll() } label: {
+                        Text("Clear").font(.system(size: 10, weight: .medium)).contentShape(Rectangle())
+                            .foregroundStyle(.white.opacity(hoveringClear ? 0.85 : 0.4))
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { hoveringClear = $0 }
+                    .help("Hide finished and idle agents until they are active again")
+                }
             }
             .foregroundStyle(.white.opacity(0.4))
             .padding(.horizontal, compact ? 14 : 24)
             .frame(height: IslandModel.sectionHeaderHeight, alignment: .bottom)
-            if open && list.count > shown {
+            let rowList = model.reachable(section), height = model.rowsHeight(section)
+            if CGFloat(rowList.count) * IslandModel.rowHeight + model.detailsHeight(section) > height + 0.5 {
                 // More than the display has room for: scroll through them.
-                ScrollView {
-                    VStack(spacing: 0) { rows(list) }
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(spacing: 0) { rows(rowList) }
+                    }
+                    .onChange(of: model.selection) { _, id in if let id { scroll.scrollTo(id) } }
+                    .onChange(of: model.openRow, initial: true) { _, id in if let id { scroll.scrollTo(id) } }
                 }
-                .frame(height: CGFloat(shown) * IslandModel.rowHeight)
+                .frame(height: height)
             } else {
-                rows(Array(list.prefix(shown)))
+                rows(rowList)
             }
             if model.overflow(list) > 0 {
                 Button { model.toggleSection(section) } label: {
@@ -225,7 +247,14 @@ private struct SessionSection: View {
 
     private func rows(_ list: [Session]) -> some View {
         ForEach(list) { s in
-            SessionRow(session: s, compact: compact) { onJump(s) }
+            let opened = model.openRow == s.id
+            VStack(spacing: 0) {
+                SessionRow(session: s, distinction: section == .agents ? model.distinction(of: s) : nil, compact: compact,
+                           selected: model.selection == s.id, opened: opened, toggle: { model.toggleRow(s.id) },
+                           dismiss: { model.dismiss(s.id) }) { onJump(s) }
+                if opened { RowDetailsView(details: RowDetails(s), compact: compact) }
+            }
+            .id(s.id)
         }
     }
 }
@@ -237,6 +266,7 @@ private struct AttentionCard: View {
     let deny: () -> Void
     let skip: () -> Void
     let always: () -> Void
+    let answer: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -253,14 +283,19 @@ private struct AttentionCard: View {
                 Text(note).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75)).lineLimit(2)
             }
             Text(request.command)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.system(size: 12, design: request.isQuestion ? .default : .monospaced))
                 .foregroundStyle(.white)
                 .lineLimit(8)
                 .fixedSize(horizontal: false, vertical: true)
             if !request.preview.isEmpty { DiffPreview(lines: request.preview) }
             HStack(spacing: 8) {
-                Button("Deny", action: deny).buttonStyle(.bordered)
-                Button("Approve", action: approve).buttonStyle(.borderedProminent).tint(.orange)
+                if request.isQuestion {
+                    Button("Answer in \(HostApp.name(for: request.hostBundleID) ?? "its app")", action: answer)
+                        .buttonStyle(.borderedProminent).tint(.orange)
+                } else {
+                    Button("Deny", action: deny).buttonStyle(.bordered)
+                    Button("Approve", action: approve).buttonStyle(.borderedProminent).tint(.orange)
+                }
                 if request.allowAlways != nil {
                     Button("Always allow", action: always).buttonStyle(.bordered)
                         .help(request.alwaysSummary ?? "Remember this choice")
@@ -314,16 +349,28 @@ private struct DiffPreview: View {
 
 private struct SessionRow: View {
     let session: Session
+    var distinction: String? = nil
     var compact = false
+    var selected = false
+    var opened = false
+    var toggle: () -> Void = {}
+    var dismiss: () -> Void = {}
     let action: () -> Void
     @State private var hovering = false
+    @State private var hoveringArrow = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: compact ? 10 : 12) {
                 HostIcon(bundleID: session.hostBundleID, fallback: session.source.symbol, size: 24)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(session.name).font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
+                    HStack(spacing: 5) {
+                        Text(session.name).font(.system(size: 12, weight: .medium)).foregroundStyle(.white).layoutPriority(1)
+                        if let distinction {
+                            Text(distinction).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                        }
+                    }
+                    .lineLimit(1)
                     Text(session.detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
                 }
                 Spacer()
@@ -331,20 +378,45 @@ private struct SessionRow: View {
                     Image(systemName: "arrow.up.forward.app").foregroundStyle(.white.opacity(0.6))
                 } else {
                     HStack(spacing: 6) {
-                        Circle().fill(session.state.color).frame(width: 6, height: 6)
+                        Circle().fill(session.dotColor).frame(width: 6, height: 6)
                         StateLabel(session: session, compact: compact)
                     }
                 }
             }
-            .padding(.horizontal, compact ? 12 : 22)
+            .padding(.leading, compact ? 12 : 22)
+            .padding(.trailing, (compact ? 12 : 22) + 20)          // room for the arrow
             .frame(height: IslandModel.rowHeight)
             .contentShape(Rectangle())
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.white.opacity(hovering ? 0.07 : 0)).padding(.horizontal, compact ? 2 : 10))
+                .fill(.white.opacity(selected ? 0.14 : hovering ? 0.07 : 0)).padding(.horizontal, compact ? 2 : 10))
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
         .help("Jump to this session")
+        // Over the row's button, not inside it, so they get their own clicks.
+        .overlay(alignment: .trailing) {
+            Button(action: toggle) {
+                Image(systemName: opened ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(hoveringArrow || opened ? 0.9 : 0.35))
+                    .frame(width: 28, height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hoveringArrow = $0 }
+            .help(opened ? "Hide details" : "Show details")
+            .accessibilityLabel(opened ? "Hide details" : "Show details")
+            .padding(.trailing, compact ? 3 : 13)
+        }
+        .overlay(alignment: .trailing) {
+            if hovering && session.canDismiss {
+                Button(action: dismiss) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6)).frame(width: 26, height: 26).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Hide until it is active again")
+                .padding(.trailing, (compact ? 12 : 22) + 42)
+            }
+        }
+        .onHover { hovering = $0 }
     }
 }
 
@@ -362,7 +434,12 @@ private struct StateLabel: View {
             } else if session.state == .done {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     let t = Activity.ago(ctx.date.timeIntervalSince(session.lastActivity))
-                    Text(compact ? t : "Done \(t)")
+                    // How it ended matters more than when, if it didn't end well.
+                    switch session.ending {
+                    case .finished: Text(compact ? t : "Done \(t)")
+                    case .interrupted: Text(compact ? "Stopped" : "Stopped \(t)")
+                    case .failed: Text(compact ? "Error" : "Error \(t)")
+                    }
                 }
             } else {
                 Text(session.state.label)

@@ -49,7 +49,12 @@ struct Session: Identifiable, Equatable {
     var name: String
     var source: SessionSource
     var state: SessionState
-    var detail: String
+    /// One line on what it is doing or how it ended.
+    var detail: String { didSet { full = nil } }
+    /// The whole text `detail` was cut from, for the opened row. Set after `detail`, which clears it.
+    var full: String?
+    /// The last thing you asked.
+    var prompt: String?
     var lastActivity: Date
     /// Working directory and terminal context, used to jump back to the session.
     var cwd: String?
@@ -61,6 +66,23 @@ struct Session: Identifiable, Equatable {
     /// When the agent process went away, for a finished session that is kept in the card a while as "Done"
     /// (see `IslandModel.endSession`). Nil while the process is there.
     var endedAt: Date?
+    /// How the last turn ended; shown while the state is `done`.
+    var ending: TurnEnding = .finished
+    /// The turn is over but subagents it started are still working; the session continues when they're done.
+    var waitsForAgents = false
+    /// Where Claude Code writes the conversation, to notice a turn that ended without an event.
+    var transcriptPath: String?
+    /// Git branch and first prompt, to tell sessions in the same folder apart.
+    var branch: String?
+    var topic: String?
+
+    var dotColor: Color {
+        guard state == .done else { return state.color }
+        switch ending { case .finished: return state.color; case .interrupted: return .gray; case .failed: return .red }
+    }
+
+    /// Idle and finished rows can be hidden; one that is working or waiting on you can't.
+    var canDismiss: Bool { source != .terminal && (state == .idle || state == .done) }
 
     /// The agent process (Claude Code) this session belongs to, from the hook's ancestor chain.
     var agentPID: Int? { meta?.chain?.first(where: { $0.name == "claude" })?.pid }
@@ -103,6 +125,8 @@ struct AttentionRequest: Identifiable, Equatable {
     /// offered no suggestions.
     var alwaysSummary: String? = nil
     var allowAlways: (() -> Void)? = nil
+    /// A question (or a plan to review): it can only be answered in the agent's own app.
+    var isQuestion = false
 
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
 }

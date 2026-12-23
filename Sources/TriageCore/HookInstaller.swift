@@ -5,7 +5,14 @@ import Foundation
 public enum HookInstaller {
     public static let marker = "triage-hook"
 
-    struct Spec { let event: String; let matcher: String?; let async: Bool }
+    struct Spec {
+        let event: String; let matcher: String?; let async: Bool
+        /// Oldest Claude Code that knows the event. An older one skips it, but shows a settings warning
+        /// each time it starts, so it is only added when the installed version is known to be new enough.
+        var since: [Int]? = nil
+        /// Added in a later triage: not having it doesn't count as "not installed".
+        var optional = false
+    }
     static let specs: [Spec] = [
         Spec(event: "SessionStart", matcher: "*", async: true),
         Spec(event: "SessionEnd", matcher: nil, async: true),
@@ -16,7 +23,35 @@ public enum HookInstaller {
         Spec(event: "PermissionRequest", matcher: "*", async: false),   // must block for a decision
         Spec(event: "Notification", matcher: "*", async: true),
         Spec(event: "Stop", matcher: nil, async: true),
+        Spec(event: "StopFailure", matcher: nil, async: true, since: [2, 1, 78], optional: true),
+        Spec(event: "Interrupt", matcher: nil, async: true, since: [2, 1, 335], optional: true),
     ]
+
+    /// The installed Claude Code's version, from the native installer's `~/.local/bin/claude` link (which
+    /// points at `versions/<version>`). Nil when it's installed some other way.
+    public static func claudeVersion(link: URL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".local/bin/claude")) -> [Int]? {
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: link.path) else { return nil }
+        let parts = URL(fileURLWithPath: target).lastPathComponent.split(separator: ".").map { Int($0) }
+        return parts.count == 3 && !parts.contains(nil) ? parts.compactMap { $0 } : nil
+    }
+
+    private static func supported(_ spec: Spec, by version: [Int]?) -> Bool {
+        guard let since = spec.since else { return true }
+        return version.map { !$0.lexicographicallyPrecedes(since) } ?? false
+    }
+
+    private static func has(_ spec: Spec, in hooks: [String: Any]) -> Bool {
+        ((hooks[spec.event] as? [[String: Any]]) ?? []).contains { group in
+            ((group["hooks"] as? [Any]) ?? []).contains(where: isOurs)
+        }
+    }
+
+    /// Connected, but by an older triage: some events it can now use aren't there.
+    public static func needsUpdate(settings url: URL = defaultSettingsURL, claude: [Int]? = claudeVersion()) -> Bool {
+        guard isInstalled(settings: url), let hooks = (try? load(url))?["hooks"] as? [String: Any] else { return false }
+        return specs.contains { supported($0, by: claude) && !has($0, in: hooks) }
+    }
 
     public static var defaultSettingsURL: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
@@ -57,21 +92,22 @@ public enum HookInstaller {
 
     public static func isInstalled(settings url: URL = defaultSettingsURL) -> Bool {
         guard let obj = try? load(url), let hooks = obj["hooks"] as? [String: Any] else { return false }
-        return specs.allSatisfy { spec in
-            ((hooks[spec.event] as? [[String: Any]]) ?? []).contains { group in
-                ((group["hooks"] as? [Any]) ?? []).contains(where: isOurs)
-            }
-        }
+        return specs.allSatisfy { $0.optional || has($0, in: hooks) }
     }
 
     /// Idempotent: re-running updates our entries in place and leaves everything else alone.
-    public static func install(settings url: URL = defaultSettingsURL, helper: URL) throws {
+    public static func install(settings url: URL = defaultSettingsURL, helper: URL, claude: [Int]? = claudeVersion()) throws {
         try backupIfNeeded(url)
         var obj = try load(url)
         var hooks = (obj["hooks"] as? [String: Any]) ?? [:]
         for spec in specs {
             var groups = (hooks[spec.event] as? [[String: Any]]) ?? []
             groups = strip(groups)
+            guard supported(spec, by: claude) else {
+                // Not for this Claude Code (any more): leave no entry of ours behind.
+                if hooks[spec.event] != nil { hooks[spec.event] = groups.isEmpty ? nil : groups }
+                continue
+            }
             var handler: [String: Any] = ["type": "command", "command": command(helper: helper)]
             if spec.async { handler["async"] = true }
             var group: [String: Any] = ["hooks": [handler]]

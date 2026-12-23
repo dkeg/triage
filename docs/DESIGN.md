@@ -111,8 +111,9 @@ without a window server, and let `triage-hook` stay small (it links only `Triage
 | `PostToolUse` / `...Failure` | Tool finished; also clears a request that was answered elsewhere |
 | `Notification` | `elicitation_dialog` or `agent_needs_input` means waiting on you; `idle_prompt` means done |
 | `Stop` | Turn finished; keep the last assistant message |
+| `StopFailure`, `Interrupt` | Turn over without `Stop` (an API error, or you stopped it). `Interrupt` needs Claude Code 2.1.335 and is only installed when the CLI is that new, because older versions warn about it at every start; the fallback is the end of the transcript, read when a working session has been silent for 20 seconds |
 | `SessionEnd` | Remove the session; a finished one hosted by an app (no terminal) stays as `done` for 30 minutes, because apps like T3 Code close the process soon after each reply |
-| `PermissionRequest` | Create a pending request and hold the connection |
+| `PermissionRequest` | Create a pending request and hold the connection. `AskUserQuestion` and `ExitPlanMode` can't be answered by allowing them, so the card only shows them; for a terminal they are handed back at once |
 
 Sessions are also discovered from the process table so an agent that started before triage launched still
 appears (`discover`), and dead sessions are pruned (`pruneDead`, with a 12 hour idle ceiling).

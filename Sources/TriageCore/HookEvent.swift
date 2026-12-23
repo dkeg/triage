@@ -33,6 +33,10 @@ public struct HookEvent: Decodable, Sendable {
     public var triage: TriageMeta?
     /// Permission updates Claude Code suggests for "always allow" (PermissionRequest only).
     public var permissionSuggestions: [JSONValue]?
+    /// Set when the event comes from a subagent rather than the main conversation.
+    public var agentID: String?
+    /// Work still going when the turn ended (Stop only). Loosely typed so a new shape can't break decoding.
+    public var backgroundTasks: JSONValue?
 
     enum CodingKeys: String, CodingKey {
         case sessionID = "session_id", cwd, eventName = "hook_event_name", transcriptPath = "transcript_path"
@@ -40,10 +44,44 @@ public struct HookEvent: Decodable, Sendable {
         case notificationType = "notification_type", prompt
         case lastAssistantMessage = "last_assistant_message", source, model
         case sessionTitle = "session_title", triage = "_triage", permissionSuggestions = "permission_suggestions"
+        case agentID = "agent_id", backgroundTasks = "background_tasks"
     }
 
     public static func decode(_ data: Data) -> HookEvent? {
         try? JSONDecoder().decode(HookEvent.self, from: data)
+    }
+
+    /// Subagents and workflows still running when the turn ended: the session isn't finished, it continues by
+    /// itself when they are. (Shells don't count: a dev server runs for good.)
+    public var backgroundAgents: Int {
+        guard case .array(let tasks)? = backgroundTasks else { return 0 }
+        return tasks.filter { t in
+            guard case .object(let o) = t else { return false }
+            return ["subagent", "workflow", "teammate"].contains(o["type"]?.stringValue ?? "")
+        }.count
+    }
+
+    /// The tool asks you something. It arrives as a permission request, but allowing it answers nothing:
+    /// the answer has to be given in the agent's own app.
+    public var asksUser: Bool { toolName == "AskUserQuestion" || toolName == "ExitPlanMode" }
+
+    /// What it asks: each question with its options, or the plan's first lines.
+    public var questionText: String {
+        if toolName == "ExitPlanMode" {
+            let plan = toolInput?["plan"]?.stringValue ?? ""
+            let lines = plan.split(separator: "\n").prefix(6).map { String($0.prefix(110)) }
+            return lines.isEmpty ? "A plan is ready for you to review." : lines.joined(separator: "\n")
+        }
+        guard case .array(let questions)? = toolInput?["questions"] else { return "" }
+        return questions.compactMap { q -> String? in
+            guard case .object(let o) = q, let text = o["question"]?.stringValue else { return nil }
+            guard case .array(let options)? = o["options"] else { return text }
+            let labels = options.compactMap { opt -> String? in
+                guard case .object(let v) = opt else { return nil }
+                return v["label"]?.stringValue
+            }
+            return ([text] + labels.map { "• \($0)" }).joined(separator: "\n")
+        }.joined(separator: "\n")
     }
 
     /// One-line description of what the tool is about to do.
