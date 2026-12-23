@@ -9,7 +9,7 @@ struct TriageApp: App {
     var body: some Scene {
         // In the menu bar placement the status item below replaces this plain menu.
         MenuBarExtra("triage", systemImage: "capsule.tophalf.filled",
-                     isInserted: Binding(get: { !IslandController.shared.model.usesMenuBarPlacement }, set: { _ in })) {
+                     isInserted: Binding(get: { DemoRender.folder == nil && !IslandController.shared.model.usesMenuBarPlacement }, set: { _ in })) {
             Button("Toggle Island") { IslandController.shared.toggleVisibility() }
             Button("Simulate Request (demo)") { IslandController.shared.simulateAttention() }
             Divider()
@@ -97,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        if let folder = DemoRender.folder { MainActor.assumeIsolated { DemoRender.start(into: folder) }; return }
         if DemoStory.isEnabled { MainActor.assumeIsolated { DemoStory.installOverrides() } }
         MainActor.assumeIsolated {
             IslandController.shared.start()

@@ -261,7 +261,7 @@ final class DemoIsland {
 
 /// A dark backdrop with a soft spotlight where the card opens, so the black pill and island read
 /// clearly, plus a stand-in for the system's Live Activity (widening island with cover art and a waveform).
-private struct StageView: View {
+struct StageView: View {
     let centerX: CGFloat
     let islandMidX: CGFloat
     let island: DemoIsland

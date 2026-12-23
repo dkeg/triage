@@ -568,7 +568,11 @@ private struct FlashingPill<C: View>: View {
             .background(shape.fill(Color.red.opacity(flashing ? (on ? 0.35 : 0.05) : 0)))
             // No rim at rest: the hardware island beside it has none, and a grey rim reads as background,
             // making the black look shorter than the island. Only the pending alert gets one.
-            .overlay(shape.strokeBorder(Color.red.opacity(flashing ? (on ? 0.95 : 0.35) : 0), lineWidth: 2))
+            .overlay {
+                let rim = shape.strokeBorder(Color.red.opacity(flashing ? (on ? 0.95 : 0.35) : 0), lineWidth: 2)
+                // Off-screen, a continuous curve's border gets square notches at the ends unless it is flattened first.
+                if DemoRender.folder == nil { rim } else { rim.drawingGroup() }
+            }
             // Flat like the hardware island; only the pending alert glows.
             .shadow(color: flashing ? Color.red.opacity(on ? 0.6 : 0.1) : .clear, radius: flashing ? 10 : 0, y: flashing ? 3 : 0)
             .contentShape(shape)

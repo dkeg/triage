@@ -38,7 +38,7 @@ What it does today:
 
 **Non-goals (so far)**
 
-- Rendering inside the system-owned island, or publishing a system Live Activity (not possible, see D1).
+- Rendering inside the system-owned island, or publishing a system Live Activity (not possible when this was written; see the update in D1).
 - Sending input to, starting or stopping sessions. The original plan listed these; they were dropped (see
   [Plan versus what shipped](#plan-versus-what-shipped)).
 - Mac App Store distribution. The app is unsandboxed because it reads the process table, edits
@@ -167,6 +167,10 @@ Live Activities, so the plan first assumed an official route. A spike on macOS 2
 sits beside the hardware island, yields to Spotlight, Siri and Live Activities, and cannot draw inside the
 island. Revisit if a future SDK exposes a public API.
 
+*Update, 2026-12-23: that day has come.* The SDK in Xcode 27.3 marks `Activity.request`,
+`ActivityConfiguration`, `DynamicIsland` and `LiveActivityIntent` (buttons) as available from macOS 27.3. A real
+Live Activity now looks possible, but it hasn't been tried here. See item 12 in section 11.
+
 **D2. Hooks plus a local socket, not log tailing.** Claude Code's hooks give structured events, and the
 `PermissionRequest` hook can block and return a decision. Tailing transcripts would give history but no
 control. The socket is owner-only and local; nothing leaves the machine.
@@ -293,12 +297,16 @@ Kaku, Subspace, Cursor and the Claude Code desktop app.
 
 ## 8. Demo and media tooling
 
-`scripts/demo/record.sh [approval|pill|music]` plays the scripted story, records the screen, and produces
-MP4, WebM and GIF. `scripts/demo/social.sh` makes the 1200x630 link image. Backdrops are `stage` (plain
-dark), `wallpaper` (a still frame from the author's Aerial video wallpaper) and `light`. The README uses
-the wallpaper set; the dark set is kept as an alternate. See `docs/media/README.md`.
+`scripts/demo/render.sh` makes all the published media. It draws the app's own views, with made-up sessions, in a
+window outside the screen (`DemoRender.swift`), so it needs no Screen Recording permission and can't show the
+desktop. The pointer, the hardware island and the other menu bar icons are stand-ins.
 
-Safeguards, added after a published clip briefly showed the real desktop:
+The older `scripts/demo/record.sh [approval|pill|music]` plays the scripted story, records the screen, and produces
+MP4, WebM and GIF. `scripts/demo/social.sh` makes the 1200x630 link image. Backdrops are `stage` (plain
+dark), `wallpaper` (a still frame from the author's Aerial video wallpaper) and `light`. See
+`docs/media/README.md`.
+
+Safeguards in `record.sh`, added after a published clip briefly showed the real desktop:
 
 - a sync marker flashed at the capture region's corner, and every cut is made relative to it;
 - an exact clip-length check;
@@ -327,7 +335,7 @@ contain the old history.
 
 | Original plan | Shipped |
 |---|---|
-| Route A (Live Activities) if available, else a custom overlay | Overlay; Route A is unavailable on this SDK (D1) |
+| Route A (Live Activities) if available, else a custom overlay | Overlay; Route A was unavailable on the SDK it was built with (D1, updated) |
 | `SessionProvider` protocol with per-source providers (Claude Code, Supacode/Subspace, terminals, other agents) | One hook event model and one store. Hosts are identified from the process chain; terminals come from a process scan; no provider protocol |
 | Full control: approve/deny, focus, send input, stop and start | Approve/deny and focus. Send input, stop and start were not built |
 | AppleScript bridge for terminals; Accessibility API | AppleScript only for Terminal.app and iTerm2 tab selection; no Accessibility permission needed |
@@ -369,8 +377,10 @@ decision or an account action.
 10. Multi-display behavior: which display's menu bar carries the status item and anchors the card, and
     display hot-plug while a request is pending.
 11. A small recorded-event replay harness so island behavior can be tested without real agents.
-12. Revisit D1 when new SDKs ship; if a public Live Activity API appears for macOS, the session layer, hooks
-    and settings are reusable and only the presentation layer changes.
+12. Try a real Live Activity, now that the macOS 27.3 SDK has the API (D1). A spike should find out whether an
+    app from outside the App Store may start one, whether Approve and Deny work as buttons in it, how the
+    8-hour limit feels, and how it sits next to other activities. The session layer, hooks and settings are
+    reusable, and the overlay stays for macOS 14 to 27.2.
 13. Send input, stop and start from the card, only if there is a clear, safe use. These were in the first
     plan and remain unbuilt.
 14. A website using the existing clips, `social.png` and the `<video>` snippet in `docs/media/README.md`.

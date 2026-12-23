@@ -1,9 +1,9 @@
 # triage
 
 <p align="center">
-  <img src="docs/media/triage-demo-wallpaper.gif" alt="triage showing a permission request next to the Dynamic Island, approving it, then listing agent sessions and running terminals" width="720">
+  <img src="docs/media/triage-demo-wallpaper.gif" alt="triage showing a permission request next to the Dynamic Island, approving it, listing agent sessions and running terminals, then opening a row to show the agent's last message" width="720">
 </p>
-<p align="center"><sub>A permission request opens next to the island, one click approves it, and the card lists your agent sessions and running terminals. <a href="docs/media/triage-demo-wallpaper.mp4">Sharper MP4</a>. The sessions shown are made up.</sub></p>
+<p align="center"><sub>A permission request opens next to the island, one click approves it, and the card lists your agent sessions and running terminals. The arrow on a row shows the agent's whole last message. <a href="docs/media/triage-demo-wallpaper.mp4">Sharper MP4</a>. The sessions shown are made up.</sub></p>
 
 <details>
 <summary>More clips: the pill's alert state, and making room for a Live Activity</summary>
@@ -54,7 +54,7 @@ On a display with no island, the pill sits in the menu bar beside the system's o
 drops below it. With a MacBook open next to a monitor, Automatic follows whichever display is the main one.
 
 <p align="center">
-  <img src="docs/media/menubar/1-idle-pill.png" alt="The triage pill in the menu bar showing the triage mark and a green 1 (one agent working), next to a Live Activity pill and other menu bar icons" width="300"><br>
+  <img src="docs/media/menubar/1-idle-pill.png" alt="The triage pill in the menu bar showing the triage mark and a green 1 (one agent working), next to other menu bar icons" width="300"><br>
   <sub>The pill when nothing needs you.</sub>
 </p>
 <p align="center">
@@ -62,9 +62,16 @@ drops below it. With a MacBook open next to a monitor, Automatic follows whichev
   <sub>A request flashes the pill and opens the card.</sub>
 </p>
 <p align="center">
-  <img src="docs/media/menubar/3-card-with-terminals.png" alt="The same card with a Terminals column listing npm run dev and docker compose up next to the agent sessions" width="700"><br>
-  <sub>Agents and running terminals side by side. The sessions shown are made up.</sub>
+  <img src="docs/media/menubar/3-card-with-terminals.png" alt="The same card with a Terminals column listing npm run dev and docker compose up, and one agent row opened to show its last message, prompt, folder and branch" width="700"><br>
+  <sub>Agents and running terminals side by side, with one row opened to read what the agent said.</sub>
 </p>
+<p align="center">
+  <img src="docs/media/menubar/4-question.png" alt="The card showing an agent's question with three options and a button that goes to the app to answer it" width="700"><br>
+  <sub>An agent's question, with a button that takes you to its app.</sub>
+</p>
+
+<sub>These pictures and clips are drawn from the app's own views with made-up sessions. The mouse pointer, the
+hardware island and the other menu bar icons are stand-ins.</sub>
 
 ## Install
 
@@ -223,12 +230,10 @@ Release builds (universal, hardened runtime, notarized):
 SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=… scripts/release.sh
 ```
 
-Recording the animations above: `scripts/demo/record.sh [approval|pill|music]` plays a scripted story with
-fake sessions (`Sources/Triage/Demo/DemoStory.swift`) on a plain stage and converts it to MP4, WebM and GIF;
-`scripts/demo/social.sh` makes the link-preview image. It needs `ffmpeg` and takes about 30 seconds per
-scene; leave the mouse alone while it runs. The script cuts each clip relative to a sync marker and refuses
-to keep one whose length is off (a clip that ran past the stage would show your real desktop). See
-`docs/media/README.md`.
+The pictures and clips above come from `scripts/demo/render.sh`. It draws the app's own views with fake sessions
+(`Sources/Triage/Demo/DemoRender.swift`) in a window outside the screen, so it needs no Screen Recording permission
+and can't capture your desktop. It needs `ffmpeg`, and Google Chrome for the one-pager.
+`scripts/demo/record.sh` still records the screen instead, for a clip on real hardware. See `docs/media/README.md`.
 
 Developer flags: `--demo-attention`, `--demo-pending`, `--open-settings`. The debug log is at
 `~/Library/Logs/Triage/triage.log`.

@@ -166,7 +166,7 @@
       <h2>Key decisions</h2>
       <div class="decisions">
         <div><b>An overlay, not a Live Activity.</b>
-          The macOS 27.3 SDK marks ActivityKit and the Dynamic Island APIs unavailable on Mac. So triage reads the screen geometry at runtime and sits beside the hardware island.</div>
+          Apple's Live Activity APIs weren't open to Mac apps when I built it, so triage reads the screen geometry and sits beside the island. macOS 27.3 opens them up; trying them is next.</div>
         <div><b>Never strand the agent.</b>
           No answer means "ask the way you normally would". Quitting or crashing triage can't break a session.</div>
         <div><b>Approval routing is per host.</b>
