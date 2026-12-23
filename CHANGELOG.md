@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.4
+
+- **Finished sessions stay in the card as "Done" for 30 minutes** when their app closes the agent process
+  after a reply, as T3 Code does; they used to vanish after a couple of minutes. Sessions you exit in a
+  terminal still go right away, and the pill's number still counts only active agents.
+- **The card lists the agents that matter first**: waiting on you, working, just finished, then idle. Before,
+  a few old idle sessions could push a working one under "+N more".
+- **"+N more" is clickable**: it opens the section to show every row, and "Show fewer" folds it back. If they
+  don't all fit on the display, the section scrolls.
+
 ## 0.3.3
 
 - **The menu bar pill's mark and number are solid.** Only the black capsule is translucent now. The unlit
