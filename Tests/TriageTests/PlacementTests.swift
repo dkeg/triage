@@ -87,4 +87,12 @@ final class PillStatusViewTests: XCTestCase {
         XCTAssertGreaterThan(w, 50)
         XCTAssertLessThan(w, 90)
     }
+
+    /// At launch the status item's window is 0pt tall; the pill must not start out short because of it.
+    @MainActor
+    func testPillStartsAtFullHeightBeforeItsWindowIsLaidOut() {
+        XCTAssertEqual(MenuBarPresence.capsuleHeight(window: 0, menuBar: 30), MenuBarPresence.capsuleHeight(window: 30, menuBar: 30))
+        XCTAssertEqual(MenuBarPresence.capsuleHeight(window: 0, menuBar: 0), 23)
+        XCTAssertEqual(MenuBarPresence.capsuleHeight(window: 24, menuBar: 30), 20)
+    }
 }

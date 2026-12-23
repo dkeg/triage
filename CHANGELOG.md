@@ -17,6 +17,7 @@
   last prompt, and the folder and branch. Clicking the row itself still takes you to the session.
 - **Hide rows**: finished and idle agents have an x, and "Clear" hides them all. They come back when active.
 - **Agents in the same folder are told apart** by branch, or by the first thing you asked.
+- The menu bar pill has its full height from the start. It used to be shorter after launch until a session changed.
 
 ## 0.3.4
 

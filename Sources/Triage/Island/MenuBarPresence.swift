@@ -26,6 +26,7 @@ final class MenuBarPresence {
     private var flashOn = false
     private var observing = false
     private var pillView: PillStatusView?
+    private var resizeObserver: NSObjectProtocol?
 
     init(model: IslandModel, actions: Actions) {
         self.model = model
@@ -63,6 +64,13 @@ final class MenuBarPresence {
             self.pillView = PillStatusView()
         }
         self.item = item
+        // The window gets its height after this, and a different one on a display with another menu bar height.
+        if let window = item.button?.window {
+            resizeObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: window,
+                                                                    queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            }
+        }
         refresh()
         observe()
     }
@@ -70,6 +78,8 @@ final class MenuBarPresence {
     func remove() {
         hideCard(animated: false)
         flashTimer?.invalidate(); flashTimer = nil
+        if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
+        resizeObserver = nil
         if let item { NSStatusBar.system.removeStatusItem(item) }
         item = nil
         pillView = nil
@@ -172,7 +182,7 @@ final class MenuBarPresence {
 
     // MARK: Status text
 
-    private func line(for status: PillStatus) -> PillStatusView.Line {
+    static func line(for status: PillStatus) -> PillStatusView.Line {
         let color: NSColor = switch status {
         case .pending: .systemRed
         case .waiting: .systemOrange
@@ -182,17 +192,25 @@ final class MenuBarPresence {
         return .init(text: "\(status.count)", textColor: color, level: status.level)
     }
 
+    /// A new status item's window has no height until macOS lays it out a moment later; the menu bar's own
+    /// height, which the window will get, stands in until then.
+    static func capsuleHeight(window: CGFloat, menuBar: CGFloat) -> CGFloat {
+        let full = window > 0 ? window : menuBar > 0 ? menuBar : 30
+        return max(18, min(full - 4, 23))
+    }
+
     /// Updates the item and the card from the model.
     private func refresh() {
         guard item != nil else { return }
         let current = model.pillStatus
         if let pillView, let button = item?.button {
-            pillView.apply(line(for: current), flashing: flashing, flashOn: flashOn)
+            pillView.apply(Self.line(for: current), flashing: flashing, flashOn: flashOn)
             // As tall as the system's pills (Live Activities), which reach a little past the button: the
             // status item's window less 2pt above and below, at most 23pt (measured against a Live Activity
             // pill on a standard-resolution display).
-            let window = button.window?.frame.height ?? (button.bounds.height + 8)
-            let height = max(18, min(window - 4, 23))
+            let screen = button.window?.screen ?? NSScreen.screens.first
+            let height = Self.capsuleHeight(window: button.window?.frame.height ?? 0,
+                                            menuBar: screen.map { $0.frame.maxY - $0.visibleFrame.maxY } ?? 0)
             // 2pt taller than the capsule's old height: the capsule keeps its top edge and reaches 1pt lower.
             button.image = pillView.image(size: NSSize(width: PillStatusView.fixedWidth, height: height + 2))
         }
